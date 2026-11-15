@@ -93,7 +93,7 @@ def test_a_family_member_reads_by_name() -> None:
 
 def test_removing_a_holding_says_the_real_investment_is_not_sold() -> None:
 
-    """The remove note for a holding calms the user: only Mosaic's copy goes."""
+    """The remove note for a holding calms the user: only FinMate's copy goes."""
 
     assert "not sold" in remove_note(RecordKind.holdings)
 

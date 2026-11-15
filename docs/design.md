@@ -126,7 +126,7 @@ Fill the available viewport height and avoid whole-page scrolling when the displ
 The chat panel occupies 40% of the width and includes:
 
 1. **Compact header**
-   - Mosaic logo and product name.
+   - FinMate logo and product name.
    - Small subtitle: `Your AI financial planner`.
    - Light/dark theme toggle.
    - Do not add navigation links or an icon sidebar.

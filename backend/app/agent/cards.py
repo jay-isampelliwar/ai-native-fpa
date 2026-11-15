@@ -114,16 +114,16 @@ HIDDEN_FIELDS = {
 DAY_FIELDS = {"sip_day", "due_day"}
 
 REMOVE_NOTES = {
-    RecordKind.holdings: "This only removes it from Mosaic. Your real investment is not sold.",
-    RecordKind.sip_plans: "This only removes it from Mosaic. Your real SIP keeps running.",
-    RecordKind.loans: "This only removes it from Mosaic. Nothing changes with your lender.",
-    RecordKind.credit_cards: "This only removes it from Mosaic. Nothing changes with your bank.",
-    RecordKind.bank_accounts: "This only removes it from Mosaic. Nothing changes at your bank.",
-    RecordKind.fixed_deposits: "This only removes it from Mosaic. Nothing changes at your bank.",
-    RecordKind.insurance: "This only removes it from Mosaic. Your real policy stays active.",
+    RecordKind.holdings: "This only removes it from FinMate. Your real investment is not sold.",
+    RecordKind.sip_plans: "This only removes it from FinMate. Your real SIP keeps running.",
+    RecordKind.loans: "This only removes it from FinMate. Nothing changes with your lender.",
+    RecordKind.credit_cards: "This only removes it from FinMate. Nothing changes with your bank.",
+    RecordKind.bank_accounts: "This only removes it from FinMate. Nothing changes at your bank.",
+    RecordKind.fixed_deposits: "This only removes it from FinMate. Nothing changes at your bank.",
+    RecordKind.insurance: "This only removes it from FinMate. Your real policy stays active.",
     }
 
-DEFAULT_REMOVE_NOTE = "This only removes it from Mosaic. You can add it again any time."
+DEFAULT_REMOVE_NOTE = "This only removes it from FinMate. You can add it again any time."
 
 
 @dataclass

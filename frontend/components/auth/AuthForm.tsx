@@ -71,7 +71,7 @@ export default function AuthForm({ mode }: { mode: 'signin' | 'signup' }) {
           </h1>
 
           <p className="mt-1.5 text-[13px] text-secondary">
-            {signup ? 'Start planning your money with Mosaic.' : 'Sign in to continue to Mosaic.'}
+            {signup ? 'Start planning your money with FinMate.' : 'Sign in to continue to FinMate.'}
           </p>
         </div>
 
@@ -152,7 +152,7 @@ export default function AuthForm({ mode }: { mode: 'signin' | 'signup' }) {
         </form>
 
         <p className="mt-6 text-center text-[13px] text-secondary">
-          {signup ? 'Already have an account?' : 'New to Mosaic?'}{' '}
+          {signup ? 'Already have an account?' : 'New to FinMate?'}{' '}
           <Link
             href={signup ? '/signin' : '/signup'}
             className="font-semibold text-accent hover:underline"
