@@ -155,9 +155,10 @@ class AllowModel(BaseModel):
 
 class RouteChoice(BaseModel):
 
-    """The user's answer for a file the rules could not place: records to import, or a policy or agreement to keep for search."""
+    """The user's answer for a file the rules could not place, with the PDF's password again when the file is locked."""
 
     route: DocumentRoute
+    password: str | None = Field(default=None, max_length=200)
 
 
 class VersionChoice(BaseModel):

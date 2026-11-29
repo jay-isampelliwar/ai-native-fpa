@@ -257,11 +257,11 @@ export const documents = {
     });
   },
 
-  /** Say what a file is when the rules could not tell: records to import, or a policy or agreement to keep for search. */
-  chooseRoute(documentId: number, route: DocumentRoute) {
+  /** Say what a file is when the rules could not tell, with the password again for a locked PDF. */
+  chooseRoute(documentId: number, route: DocumentRoute, password?: string) {
     return request<DocumentView>(`/api/documents/${documentId}/route`, {
       method: "POST",
-      body: JSON.stringify({ route }),
+      body: JSON.stringify(password ? { route, password } : { route }),
     });
   },
 

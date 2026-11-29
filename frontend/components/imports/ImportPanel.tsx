@@ -216,9 +216,10 @@ export default function ImportPanel({
         {document?.status === 'needs_route' && (
           <RouteStep
             reasons={document.routing?.reasons ?? []}
+            locked={document.locked}
             busy={busy}
-            onPick={async (route) => {
-              const next = await act(() => documents.chooseRoute(documentId, route));
+            onPick={async (route, password) => {
+              const next = await act(() => documents.chooseRoute(documentId, route, password));
 
               if (next) show(next);
             }}
@@ -682,8 +683,21 @@ function TotalsCard({ document, busy, onAccept }: { document: DocumentView; busy
   );
 }
 
-/** The two answers for a file the fixed rules could not place, with the reason they gave. */
-function RouteStep({ reasons, busy, onPick }: { reasons: string[]; busy: boolean; onPick: (route: DocumentRoute) => void }) {
+/** The two answers for a file the fixed rules could not place, with the reason they gave, and the password again for a locked PDF. */
+function RouteStep({
+  reasons,
+  locked,
+  busy,
+  onPick,
+}: {
+  reasons: string[];
+  locked: boolean;
+  busy: boolean;
+  onPick: (route: DocumentRoute, password?: string) => void;
+}) {
+  const [password, setPassword] = useState('');
+  const blocked = busy || (locked && !password);
+
   return (
     <section aria-label="What is this file" className="tile tone-warn px-4 py-3">
       <p className="flex items-center gap-2 text-[13.5px] font-medium text-primary">
@@ -693,11 +707,22 @@ function RouteStep({ reasons, busy, onPick }: { reasons: string[]; busy: boolean
       <p className="mt-1 text-[12.5px] leading-[1.5] text-secondary">{reasons[0] ?? 'The file does not clearly match either kind.'}</p>
 
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
-        <button type="button" disabled={busy} onClick={() => onPick('records')} className="chip-button h-8 gap-1.5 px-3 text-[12.5px]">
+        {locked && (
+          <input
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="off"
+            placeholder="PDF password again"
+            aria-label="PDF password"
+            className="min-w-0 flex-1 basis-full rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[13px] text-primary placeholder:text-muted focus:border-accent focus:outline-none"
+          />
+        )}
+        <button type="button" disabled={blocked} onClick={() => onPick('records', locked ? password : undefined)} className="chip-button h-8 gap-1.5 px-3 text-[12.5px]">
           <Upload size={13} aria-hidden="true" />
           Statement, import rows
         </button>
-        <button type="button" disabled={busy} onClick={() => onPick('knowledge')} className="chip-button h-8 gap-1.5 px-3 text-[12.5px]">
+        <button type="button" disabled={blocked} onClick={() => onPick('knowledge', locked ? password : undefined)} className="chip-button h-8 gap-1.5 px-3 text-[12.5px]">
           <Search size={13} aria-hidden="true" />
           Policy, keep to ask about
         </button>
