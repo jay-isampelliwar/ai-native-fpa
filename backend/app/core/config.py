@@ -101,6 +101,21 @@ class Settings(BaseSettings):
     PAGE_MODEL: str | None = None
     MAPPING_SAMPLE_ROWS: int = 3
 
+    KNOWLEDGE_MODEL: str = "gpt-4o-mini"
+    EMBEDDING_MODEL: str = "text-embedding-3-small"
+    EMBEDDING_BATCH_SIZE: int = 64
+    KNOWLEDGE_DESCRIBE_CHARS: int = 24000
+    KNOWLEDGE_CANDIDATES: int = 20
+    KNOWLEDGE_RESULTS: int = 5
+    KNOWLEDGE_MAX_DISTANCE: float = 0.7
+    KNOWLEDGE_RRF_K: int = 60
+    KNOWLEDGE_EF_SEARCH: int = 100
+    REDIS_DOCUMENT_STREAM: str = "ai-native-fpa:documents"
+    REDIS_DOCUMENT_CONSUMER_GROUP: str = "document-workers"
+    DOCUMENT_WORKER_BATCH_SIZE: int = 2
+    DOCUMENT_WORKER_RETRY_LIMIT: int = 3
+    DOCUMENT_WORKER_CLAIM_AFTER_SECONDS: int = 600
+
     LANGFUSE_PUBLIC_KEY: str | None = None
     LANGFUSE_SECRET_KEY: SecretStr | None = None
     LANGFUSE_BASE_URL: str = "https://cloud.langfuse.com"

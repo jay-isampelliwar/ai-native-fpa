@@ -23,10 +23,14 @@ from app.features.documents.schemas import (
     DocumentOut,
     ImportRowOut,
     InstrumentChoice,
+    RouteChoice,
     RowEdit,
     Unlock,
+    VersionChoice,
     )
 from app.features.documents.writer import UndoBlocked
+from app.features.knowledge.repository import KnowledgeRepository
+from app.features.knowledge.service import VersionNotExpected, fact_view
 from app.features.records.exceptions import RecordError
 from app.features.documents.service import (
     AnswerInvalid,
@@ -53,6 +57,7 @@ async def document_out(
     """The full view of one document with its sheet notes, pending mappings and rows."""
 
     rows = await DocumentRepository(session).rows(document.id)
+    facts = await KnowledgeRepository(session).facts(document.user_id, [document.id])
 
     return DocumentOut(
         id=document.id,
@@ -70,6 +75,15 @@ async def document_out(
         totals=document.summary.get("totals", []),
         totals_blocked=bool(document.summary.get("totals_blocked")),
         rows=[ImportRowOut.model_validate(row, from_attributes=True) for row in rows],
+        route=document.route,
+        routing=document.summary.get("routing"),
+        document_type=document.document_type,
+        issuer=document.issuer,
+        title=document.title,
+        chunk_count=document.summary.get("chunk_count", 0),
+        facts=[fact_view(fact) for fact in facts],
+        notes=document.summary.get("notes", []),
+        version_question=document.summary.get("version_question"),
         created_at=document.created_at,
         )
 
@@ -81,7 +95,7 @@ async def upload_document(
     session: AsyncSession = Depends(get_session),
     ) -> DocumentOut:
 
-    """Upload one .xlsx, .xls or .csv file and get back its parsed rows, or the mappings waiting for confirmation."""
+    """Upload a spreadsheet, CSV, PDF or photo and get back its parsed rows, what it is waiting for, or that it is being made searchable."""
 
     limit = get_settings().MAX_DOCUMENT_BYTES
     data = await file.read(limit + 1)
@@ -138,6 +152,8 @@ async def list_documents(
             family=document.family,
             status=document.status,
             row_count=document.summary.get("row_count", 0),
+            route=document.route,
+            document_type=document.document_type,
             created_at=document.created_at,
             )
         for document in documents
@@ -325,6 +341,52 @@ async def unlock_document(
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
 
     return await document_out(session, document)
+
+
+@router.post("/{document_id}/route")
+async def choose_route(
+    document_id: int,
+    body: RouteChoice,
+    user_id: int = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_session),
+    ) -> DocumentOut:
+
+    """Say what a file is when the rules could not tell: records to import, or a policy or agreement to keep for search."""
+
+    try:
+        document = await DocumentService(session).choose_route(user_id, document_id, body.route)
+
+    except DocumentNotFound as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+
+    except MappingNotExpected as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+
+    return await document_out(session, document)
+
+
+@router.post("/{document_id}/version")
+async def settle_version(
+    document_id: int,
+    body: VersionChoice,
+    user_id: int = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_session),
+    ) -> DocumentOut:
+
+    """Answer whether a newer copy of a policy or agreement replaces the older one or both are kept."""
+
+    service = DocumentService(session)
+
+    try:
+        await service.settle_version(user_id, document_id, body.keep_both)
+
+    except DocumentNotFound as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+
+    except VersionNotExpected as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+
+    return await document_out(session, await service.get(user_id, document_id))
 
 
 @router.post("/{document_id}/read-pages")

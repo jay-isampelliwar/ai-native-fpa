@@ -7,6 +7,7 @@ from app.agent.tools.investments import add_stock_or_fund, add_sip_plan
 from app.agent.tools.forms import open_form
 from app.agent.tools.imports import answer_import_question, approve_import, get_import_preview, undo_import
 from app.agent.tools.indices import get_index_quote
+from app.agent.tools.knowledge import answer_document_version, list_saved_documents, search_documents, set_document_kind
 from app.agent.tools.liabilities import add_credit_card, add_loan
 from app.agent.tools.overview import (
     get_asset_split,
@@ -79,4 +80,8 @@ ALL_TOOLS = [
     answer_import_question,
     approve_import,
     undo_import,
+    set_document_kind,
+    list_saved_documents,
+    search_documents,
+    answer_document_version,
     ]

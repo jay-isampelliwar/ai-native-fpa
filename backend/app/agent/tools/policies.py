@@ -76,6 +76,10 @@ TOOL_POLICIES: dict[str, ToolPolicy] = {
     "answer_import_question": WRITE,
     "approve_import": SENSITIVE_APPROVED,
     "undo_import": DESTRUCTIVE_APPROVED,
+    "set_document_kind": WRITE,
+    "list_saved_documents": READ,
+    "search_documents": READ,
+    "answer_document_version": WRITE,
     }
 
 
@@ -93,9 +97,17 @@ def bank_to_confirm(arguments: dict[str, Any]) -> bool:
     return is_shared_brand(arguments.get("bank_name"))
 
 
+def replace_to_confirm(arguments: dict[str, Any]) -> bool:
+
+    """True when the user's answer replaces an older copy of a document, which deletes its search content, so the user must approve."""
+
+    return arguments.get("keep_both") is False
+
+
 CONFIRM_RULES: dict[str, Callable[[dict[str, Any]], bool]] = {
     "add_stock_or_fund": units_to_confirm,
     "add_fixed_deposit": bank_to_confirm,
+    "answer_document_version": replace_to_confirm,
     }
 
 

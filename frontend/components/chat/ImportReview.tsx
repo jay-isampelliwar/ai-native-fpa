@@ -61,6 +61,16 @@ export default function ImportReview({
             <span className="flex items-center gap-1 text-positive">
               <CheckCircle2 size={12} aria-hidden="true" /> Imported
             </span>
+          ) : document.status === 'indexed' ? (
+            <span className="flex items-center gap-1 text-positive">
+              <CheckCircle2 size={12} aria-hidden="true" /> Ready to ask about
+            </span>
+          ) : document.status === 'indexing' ? (
+            <span>Making it searchable…</span>
+          ) : document.status === 'replaced' ? (
+            <span className="text-muted">Replaced by a newer copy</span>
+          ) : document.status === 'needs_route' ? (
+            <span className="text-warning">Statement or policy? Tell the chat</span>
           ) : document.status === 'needs_mapping' ? (
             <span className="text-warning">Pick the columns to read it</span>
           ) : document.status === 'needs_password' ? (

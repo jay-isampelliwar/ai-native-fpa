@@ -66,6 +66,7 @@ CLASSIFIER_PROMPT = (
     "Pick every intent the latest message asks for, in the order it asks. Use the earlier messages only to understand "
     "short replies like 'yes' or 'that one'.\n"
     "- VIEW_DATA: see or ask about details they already saved (loans, goals, income, expenses, accounts, policies), "
+    "including what their uploaded policy or loan agreement says, such as its charges, exclusions or claim steps, "
     "including how their own funds or stocks did today or overall, their net worth, where their money is, "
     "this month's cash flow, their financial health score, and what is coming up (SIPs, EMIs, renewals).\n"
     "- ADD_DATA: share or save a new detail (a new loan, salary, goal, family member, policy).\n"

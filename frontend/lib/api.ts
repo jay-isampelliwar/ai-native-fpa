@@ -32,6 +32,7 @@ import type {
   CurrentUser,
   ConversationList,
   ConversationSummary,
+  DocumentRoute,
   DocumentView,
   ImportFields,
   InstrumentChoice,
@@ -253,6 +254,22 @@ export const documents = {
     return request<DocumentView>(`/api/documents/${documentId}/password`, {
       method: "POST",
       body: JSON.stringify({ password }),
+    });
+  },
+
+  /** Say what a file is when the rules could not tell: records to import, or a policy or agreement to keep for search. */
+  chooseRoute(documentId: number, route: DocumentRoute) {
+    return request<DocumentView>(`/api/documents/${documentId}/route`, {
+      method: "POST",
+      body: JSON.stringify({ route }),
+    });
+  },
+
+  /** Answer whether a newer copy of a policy replaces the older one or both are kept. */
+  settleVersion(documentId: number, keepBoth: boolean) {
+    return request<DocumentView>(`/api/documents/${documentId}/version`, {
+      method: "POST",
+      body: JSON.stringify({ keep_both: keepBoth }),
     });
   },
 

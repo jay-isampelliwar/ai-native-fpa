@@ -18,6 +18,8 @@ function describe(item: Attachment): { label: string; tone: string } {
   switch (item.status) {
     case 'uploading':
       return { label: 'Uploading…', tone: 'text-muted' };
+    case 'needs_route':
+      return { label: 'Statement or policy? Tell the chat', tone: 'text-warning' };
     case 'needs_mapping':
       return { label: 'Pick the columns to read it', tone: 'text-warning' };
     case 'needs_password':
@@ -34,6 +36,12 @@ function describe(item: Attachment): { label: string; tone: string } {
       return { label: item.repeat ? 'Imported before' : 'Imported', tone: 'text-positive' };
     case 'rejected':
       return { label: 'Import undone', tone: 'text-muted' };
+    case 'indexing':
+      return { label: 'Making it searchable…', tone: 'text-secondary' };
+    case 'indexed':
+      return { label: item.repeat ? 'Saved before, ask about it' : 'Ready to ask about', tone: 'text-positive' };
+    case 'replaced':
+      return { label: 'Replaced by a newer copy', tone: 'text-muted' };
     default:
       return { label: 'Could not be read', tone: 'text-negative' };
   }
@@ -94,7 +102,9 @@ function Chip({
             <AlertTriangle size={14} />
           ) : item.status === 'needs_password' ? (
             <Lock size={14} />
-          ) : item.status === 'imported' ? (
+          ) : item.status === 'indexing' ? (
+            <Loader2 size={14} className="animate-spin" />
+          ) : item.status === 'imported' || item.status === 'indexed' ? (
             <CheckCircle2 size={14} />
           ) : (
             <FileText size={14} />

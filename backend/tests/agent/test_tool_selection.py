@@ -50,9 +50,9 @@ def test_every_intent_has_a_group() -> None:
 
 def test_one_intent_gets_its_tools_and_the_always_set() -> None:
 
-    """A delete gets delete_record and the import undo tools plus the two tools the prompt always needs, in ALL_TOOLS order."""
+    """A delete gets delete_record, the import undo and document replace tools, plus the two tools the prompt always needs, in ALL_TOOLS order."""
 
-    assert names([DELETE_DATA]) == ["get_missing_sections", "list_records", "delete_record", "get_import_preview", "undo_import"]
+    assert names([DELETE_DATA]) == ["get_missing_sections", "list_records", "delete_record", "get_import_preview", "undo_import", "answer_document_version"]
     assert names([VIEW_DATA]) == [
         "get_missing_sections",
         "list_records",
@@ -65,6 +65,8 @@ def test_one_intent_gets_its_tools_and_the_always_set() -> None:
         "get_financial_health",
         "get_upcoming_events",
         "get_import_preview",
+        "list_saved_documents",
+        "search_documents",
         ]
 
 
@@ -82,6 +84,8 @@ def test_several_intents_get_the_union_once() -> None:
         "add_goal",
         "set_planning_rate",
         "open_form",
+        "list_saved_documents",
+        "search_documents",
         *OVERVIEW_TOOLS,
         }
     assert len(picked) == len(set(picked))
@@ -130,4 +134,4 @@ async def test_agent_is_given_only_the_picked_tools(monkeypatch: pytest.MonkeyPa
     await run_agent({"messages": [HumanMessage("Delete my HDFC loan")], "current_intents": [DELETE_DATA]}, runtime)
     await run_agent({"messages": [HumanMessage("hi")]}, runtime)
 
-    assert bound == [["get_missing_sections", "list_records", "delete_record", "get_import_preview", "undo_import"], ALL_NAMES]
+    assert bound == [["get_missing_sections", "list_records", "delete_record", "get_import_preview", "undo_import", "answer_document_version"], ALL_NAMES]

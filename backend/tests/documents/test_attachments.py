@@ -49,7 +49,7 @@ async def test_someone_elses_upload_is_refused(user_id: int) -> None:
             await RunService(session).with_attachments("", [987654321], user_id)
 
 
-@pytest.mark.parametrize("status", ["needs_password", "needs_consent", "needs_mapping", "parsed", "imported"])
+@pytest.mark.parametrize("status", ["needs_route", "needs_password", "needs_consent", "needs_mapping", "parsed", "imported", "indexing", "indexed", "replaced"])
 def test_agent_messages_never_carry_links_or_ids(status: str) -> None:
 
     """Whatever state an upload is in, the words the agent is told to say hold no link and no document id."""

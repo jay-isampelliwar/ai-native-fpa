@@ -127,6 +127,12 @@ def preview_data(
         "read_by_model": sum(1 for row in rows if (row.source or {}).get("read_by_model")),
         "totals_mismatch": [item["label"] for item in document.summary.get("totals", []) if not item["ok"]][:SHOWN_ERRORS],
         "totals_blocked": bool(document.summary.get("totals_blocked")),
+        "route": document.route,
+        "routing_reasons": (document.summary.get("routing") or {}).get("reasons", []),
+        "title": document.title,
+        "document_type": document.document_type,
+        "version_question": document.summary.get("version_question"),
+        "notes": document.summary.get("notes", []),
         }
 
 
@@ -138,6 +144,39 @@ def preview_message(data: dict[str, Any]) -> str:
 
     if data["status"] == "needs_password":
         return f"{name} is a locked PDF. Ask the user to type its password into the box in {REVIEW}. Never ask for the password in chat, since chat is saved. {PRIVATE}"
+
+    if data["status"] == "needs_route":
+        return (
+            f"The app could not tell what {name} is. Ask the user in simple words: is it a statement or list to import "
+            "into their records, or a policy or agreement, like an insurance policy or loan agreement, to keep and ask "
+            f"questions about? Then call set_document_kind with their answer. Do not decide for them. {PRIVATE}"
+            )
+
+    if data["status"] == "needs_consent" and data.get("route") == "knowledge":
+        return (
+            f"{name} looks like a policy or agreement. To make it searchable, its whole text, with any name, PAN or "
+            "account numbers in it, is sent to the model. Explain this in simple words and ask the user to say yes or "
+            f"no in {REVIEW}. Do not decide for them. {PRIVATE}"
+            )
+
+    if data["status"] == "indexing":
+        return f"{name} is a policy or agreement and is being made searchable. It is ready in a minute or two. Tell the user they can ask about it soon. {PRIVATE}"
+
+    if data["status"] == "indexed":
+        notes = f" {' '.join(data['notes'])}" if data.get("notes") else ""
+
+        if data.get("version_question"):
+            older = ", ".join(item["file"] for item in data["version_question"]["older"])
+
+            return (
+                f"{name} is ready to ask about.{notes} It looks like a newer copy of {older}. Ask the user in simple words: "
+                f"replace the older one, or keep both? Then call answer_document_version. Do not decide for them. {PRIVATE}"
+                )
+
+        return f"{name} is ready to ask about.{notes} Answer questions on it with search_documents. {PRIVATE}"
+
+    if data["status"] == "replaced":
+        return f"{name} was replaced by a newer copy and is no longer searched. {PRIVATE}"
 
     if data["status"] == "needs_consent":
         pages = data.get("pending_pages") or {}
