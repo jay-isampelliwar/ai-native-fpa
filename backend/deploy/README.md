@@ -123,30 +123,32 @@ On the frontend host, set `BACKEND_ORIGIN=https://34-123-45-67.sslip.io` and red
 [.github/workflows/backend.yml](../../.github/workflows/backend.yml) runs on every change under `backend/`.
 
 - Pull request: tests run on Postgres 18 with pgvector, and Redis.
-- Push to `main`: tests, then the image goes to GHCR, then the machine deploys it.
-- The deploy runs [deploy.sh](deploy.sh) through AWS SSM. No SSH port, no stored keys.
-- `deploy.sh` pulls the image, runs `alembic upgrade head`, restarts and removes old images.
-- Last, the workflow calls `/health` on the live address.
+- Push to `main`: tests, then the image goes to GHCR, tagged with the commit.
+- On the machine, a timer runs [auto-deploy.sh](auto-deploy.sh) every 2 minutes.
+- It deploys only when `main` has a new commit and its image is in GHCR.
+- So a commit with failing tests, or with no backend change, is never deployed.
+- [deploy.sh](deploy.sh) pulls the image, runs `alembic upgrade head`, restarts with a health wait, and removes old images.
+- A failed deploy is not tried again. Delete `~/.finmate/failed` on the machine to retry it.
+
+GitHub needs no AWS access, and the machine needs no open SSH port for deploys.
+The AWS free plan blocks GitHub's OIDC login, so a push-based deploy is not used.
 
 One-time setup:
 
-1. **IAM → Roles →** your EC2 role **→ Add permissions**: attach `AmazonSSMManagedInstanceCore`.
-2. **Systems Manager → Fleet Manager**: wait until the machine shows as **Online**.
-3. **IAM → Identity providers → Add provider → OpenID Connect**.
-   URL `https://token.actions.githubusercontent.com`, audience `sts.amazonaws.com`.
-4. **IAM → Roles → Create role → Custom trust policy**: paste [github-trust-policy.json](github-trust-policy.json).
-   Change `YOUR_ACCOUNT_ID`. Name the role `finmate-github-deploy`.
-5. On that role, **Add permissions → Create inline policy → JSON**: paste [github-deploy-policy.json](github-deploy-policy.json).
-   Change `YOUR_ACCOUNT_ID` and `YOUR_INSTANCE_ID`.
-6. GitHub repo **→ Settings → Environments → New environment** `production`.
-7. In `production`, add secret `AWS_DEPLOY_ROLE_ARN` with the role ARN.
-8. In `production`, add variables `EC2_INSTANCE_ID` (like `i-0abc...`) and `API_DOMAIN` (like `13-210-155-164.sslip.io`).
-9. After the first build, open the package **ai-native-fpa-backend** on GitHub.
+1. After the first build on `main`, open the package **ai-native-fpa-backend** on GitHub.
    **Package settings → Change visibility → Public**, so the machine can pull it without a login.
+2. On the machine: `cd ~/ai-native-fpa && git checkout main && git pull`.
+3. Then: `bash backend/deploy/install-auto-deploy.sh`.
 
 The image has no secrets. `.env` and `.env.prod` are in `.dockerignore`, and CI builds from git only.
 
-The trust policy only lets jobs in the `production` environment of this repo deploy.
+Check it:
+
+```bash
+systemctl list-timers finmate-deploy.timer
+journalctl -u finmate-deploy -n 50 --no-pager
+cat ~/.finmate/deployed
+```
 
 ## Deploy by hand
 

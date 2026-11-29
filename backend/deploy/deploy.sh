@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy one image tag on the EC2 machine: pull it, migrate, restart, clean up old images.
-# CI runs it through AWS SSM after checking out the commit. By hand:  bash deploy/deploy.sh <git sha or latest>
+# auto-deploy.sh runs it after checking out the commit. By hand:  bash deploy/deploy.sh <git sha or latest>
 
 set -euo pipefail
 
