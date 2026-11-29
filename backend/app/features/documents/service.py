@@ -488,7 +488,8 @@ class DocumentService:
         self,
         user_id: int,
         document_id: int,
-        route: DocumentRoute
+        route: DocumentRoute,
+        password: str | None = None
         ) -> Document:
 
         """Save the user's answer to records or searchable document, for a file the rules could not place, then read it again that way."""
@@ -500,7 +501,7 @@ class DocumentService:
 
         document.summary = {**document.summary, "route_choice": route.value}
         data = await load_file(document.storage_path)
-        await self.process(document, file_kind(document.original_filename, data), data)
+        await self.process(document, file_kind(document.original_filename, data), data, password)
 
         return document
 

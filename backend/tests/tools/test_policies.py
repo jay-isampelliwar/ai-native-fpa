@@ -10,6 +10,7 @@ from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from app.agent.approval import change_preview, preview_for
+from app.agent.context import PlannerContext
 from app.agent.tools import ALL_TOOLS
 from app.agent.tools.policies import TOOL_POLICIES, Risk, needs_approval
 from app.agent.tools.wrapper import finish_tool_call
@@ -100,14 +101,14 @@ async def test_tool_without_policy_is_refused() -> None:
 
     """A tool with no policy is answered as not allowed and never runs."""
 
-    builder = StateGraph(MessagesState)
+    builder = StateGraph(MessagesState, context_schema=PlannerContext)
 
     builder.add_node("tools", ToolNode([not_in_policy], awrap_tool_call=finish_tool_call))
     builder.add_edge(START, "tools")
 
     calls = [{"name": "not_in_policy", "args": {}, "id": "call-1"}]
 
-    result = await builder.compile().ainvoke({"messages": [AIMessage("", tool_calls=calls)]})
+    result = await builder.compile().ainvoke({"messages": [AIMessage("", tool_calls=calls)]}, context=PlannerContext(user_id=1))
 
     message: ToolMessage = result["messages"][-1]
 

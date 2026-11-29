@@ -1,11 +1,11 @@
-"""Tests for PDFs and photos: tables read by code, other pages read by the model only after the user's OK, and locked PDFs."""
+"""Tests for PDFs and photos: tables read by code, unclear files routed by the user, other pages read by the model only after the user's OK, and locked PDFs."""
 
 import io
 
 import pytest
 from PIL import Image
 
-from app.db.enums import DocumentStatus
+from app.db.enums import DocumentRoute, DocumentStatus
 from app.db.session import SessionLocal
 from app.features.documents import pages as page_module
 from app.features.documents import service as document_service
@@ -13,6 +13,7 @@ from app.features.documents.pages import FieldValue, PageReading, PageRecord
 from app.features.documents.reader import Page, PasswordNeeded, UnreadableFile, file_kind, read_document
 from app.features.documents.repository import DocumentRepository
 from app.features.documents.service import DocumentService
+from app.features.knowledge.reader import KnowledgePage, read_knowledge_pages
 from tests.documents.test_service import drop_test_mappings, fake_model, temp_uploads, user_id
 
 
@@ -59,11 +60,16 @@ def text_pdf() -> bytes:
 
 def table_pdf() -> bytes:
 
-    """A PDF page with a ruled two-row table: Date, Narration, Withdrawal."""
+    """A PDF page with a ruled bank statement table, Date, Narration and Withdrawal, with three rows so the rules route it to records."""
 
-    grid = "0.5 w 40 300 m 460 300 l S 40 270 m 460 270 l S 40 240 m 460 240 l S"
-    grid += " 40 300 m 40 240 l S 160 300 m 160 240 l S 340 300 m 340 240 l S 460 300 m 460 240 l S"
-    cells = [(45, 280, "Date"), (165, 280, "Narration"), (345, 280, "Withdrawal Amt."), (45, 250, "01/10/2026"), (165, 250, "UPI-TEST"), (345, 250, "450.00")]
+    grid = "0.5 w " + " ".join(f"40 {y} m 460 {y} l S" for y in (300, 270, 240, 210, 180))
+    grid += " " + " ".join(f"{x} 300 m {x} 180 l S" for x in (40, 160, 340, 460))
+    cells = [
+        (45, 280, "Date"), (165, 280, "Narration"), (345, 280, "Withdrawal Amt."),
+        (45, 250, "01/10/2026"), (165, 250, "UPI-TEST"), (345, 250, "450.00"),
+        (45, 220, "02/10/2026"), (165, 220, "UPI-MILK"), (345, 220, "120.00"),
+        (45, 190, "03/10/2026"), (165, 190, "UPI-BOOKS"), (345, 190, "899.00"),
+        ]
     text = " ".join(f"BT /F1 10 Tf {x} {y} Td ({value}) Tj ET" for x, y, value in cells)
 
     return pdf_with(f"{grid} {text}")
@@ -129,10 +135,15 @@ def test_only_accepted_files_pass() -> None:
 
 async def test_pages_wait_for_your_ok_then_the_model_reads_them(user_id: int) -> None:
 
-    """A PDF of plain lines waits for the user's OK; once given, the model's values are cleaned by code and marked to check."""
+    """A PDF of plain lines waits for its kind, then for the user's OK; once given, the model's values are cleaned by code and marked to check."""
 
     async with SessionLocal() as session:
         document, _ = await DocumentService(session).upload(user_id, "cas.pdf", text_pdf())
+
+    assert document.status == DocumentStatus.needs_route
+
+    async with SessionLocal() as session:
+        document = await DocumentService(session).choose_route(user_id, document.id, DocumentRoute.records)
 
     assert document.status == DocumentStatus.needs_consent
     assert document.summary["pending_pages"] == {"count": 1, "pictures": 0}
@@ -153,10 +164,16 @@ async def test_pages_wait_for_your_ok_then_the_model_reads_them(user_id: int) ->
 
 async def test_a_photo_waits_for_your_ok(user_id: int) -> None:
 
-    """A photo is never sent to the model before the user says yes."""
+    """A photo waits for its kind and is never sent to the model before the user says yes."""
 
     async with SessionLocal() as session:
         document, _ = await DocumentService(session).upload(user_id, "photo.png", png())
+
+    assert document.status == DocumentStatus.needs_route
+    assert read == []
+
+    async with SessionLocal() as session:
+        document = await DocumentService(session).choose_route(user_id, document.id, DocumentRoute.records)
 
     assert document.status == DocumentStatus.needs_consent
     assert document.summary["pending_pages"] == {"count": 1, "pictures": 1}
@@ -176,12 +193,10 @@ async def test_a_pdf_table_needs_no_ok(user_id: int) -> None:
     assert rows[0].parsed_data["amount"] == "450.00"
 
 
-async def test_locked_pdf_waits_for_its_password(
-    user_id: int,
-    monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+@pytest.fixture
+def locked_pdf(monkeypatch: pytest.MonkeyPatch) -> None:
 
-    """A locked PDF waits for a password, a wrong one says so, and the right one reads the file."""
+    """Make every PDF open only with the password 'secret', for routing and for reading alike."""
 
     def locked(
         ending: str,
@@ -189,14 +204,34 @@ async def test_locked_pdf_waits_for_its_password(
         password: str | None = None
         ) -> object:
 
-        """Open only with the password 'secret'."""
+        """Read the file only with the password 'secret'."""
 
         if password != "secret":
             raise PasswordNeeded("This PDF is locked. Give its password to read it.")
 
         return read_document(ending, data)
 
+    def locked_pages(
+        ending: str,
+        data: bytes,
+        password: str | None = None
+        ) -> list[KnowledgePage]:
+
+        """Read the pages for routing only with the password 'secret'."""
+
+        if password != "secret":
+            raise PasswordNeeded("This PDF is locked. Give its password to read it.")
+
+        return read_knowledge_pages(ending, data)
+
     monkeypatch.setattr(document_service, "read_document", locked)
+    monkeypatch.setattr(document_service, "read_knowledge_pages", locked_pages)
+
+
+@pytest.mark.usefixtures("locked_pdf")
+async def test_locked_pdf_waits_for_its_password(user_id: int) -> None:
+
+    """A locked PDF waits for a password, a wrong one says so, and the right one reads the file."""
 
     async with SessionLocal() as session:
         document, _ = await DocumentService(session).upload(user_id, "cas.pdf", table_pdf())
@@ -213,4 +248,21 @@ async def test_locked_pdf_waits_for_its_password(
         document = await DocumentService(session).unlock(user_id, document.id, "secret")
 
     assert document.status == DocumentStatus.parsed
+
+
+@pytest.mark.usefixtures("locked_pdf")
+async def test_locked_pdf_of_unclear_kind_takes_the_password_with_the_choice(user_id: int) -> None:
+
+    """A locked PDF the rules cannot place is read with the password sent along with the user's choice, not locked again."""
+
+    async with SessionLocal() as session:
+        document, _ = await DocumentService(session).upload(user_id, "cas.pdf", text_pdf())
+        document = await DocumentService(session).unlock(user_id, document.id, "secret")
+
+    assert document.status == DocumentStatus.needs_route
+
+    async with SessionLocal() as session:
+        document = await DocumentService(session).choose_route(user_id, document.id, DocumentRoute.records, "secret")
+
+    assert document.status == DocumentStatus.needs_consent
     assert document.summary["locked"] is True

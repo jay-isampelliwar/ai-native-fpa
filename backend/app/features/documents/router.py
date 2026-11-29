@@ -354,7 +354,7 @@ async def choose_route(
     """Say what a file is when the rules could not tell: records to import, or a policy or agreement to keep for search."""
 
     try:
-        document = await DocumentService(session).choose_route(user_id, document_id, body.route)
+        document = await DocumentService(session).choose_route(user_id, document_id, body.route, body.password)
 
     except DocumentNotFound as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
