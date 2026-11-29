@@ -3,21 +3,23 @@
 One EC2 machine runs `api`, `outbox`, `agent-worker`, `memory-worker`, `document-worker` and Caddy.
 Postgres is on Neon. Redis is on Upstash. Uploaded files are in S3.
 
-Region is `us-west-2` (Oregon), near Neon on AWS `us-west-2`.
+Region is `ap-southeast-2` (Sydney). The AWS free plan keeps an account in one region.
+Create Neon and Upstash in AWS `ap-southeast-2` too, so every call stays close.
 
 ## Stay at $0
 
-- Machine type must say **Free tier eligible**, for example `t3.micro`.
-- Disk must be **gp3**, 30 GB or less.
+- Machine type must say **Free tier eligible**. Use `t3.micro`.
+- Disk must be **gp3**, 20 GB.
+- Credit specification must be **Standard**, so CPU bursts never bill extra.
 - Use the auto-assigned public IP. Do not create an Elastic IP.
 - No load balancer, no NAT gateway, no RDS, no ElastiCache.
 - One S3 bucket. Free tier covers 5 GB.
-- Set a **Budget** alert at $1 in **Billing → Budgets**.
+- Create a **Zero spend budget** in **Billing → Budgets**, with your email.
 
 ## 1. Create the S3 bucket
 
 1. Console → **S3 → Create bucket**.
-2. Name it, for example `finmate-uploads-<your-name>`. Region `us-west-2`.
+2. Name it, for example `finmate-uploads-<your-name>`. Region `ap-southeast-2`.
 3. Keep **Block all public access** ticked.
 4. Click **Create bucket**.
 
@@ -33,18 +35,20 @@ The role lets the machine read and write the bucket. No keys go in `.env.prod`.
 
 ## 3. Create the EC2 machine
 
-1. Console → **EC2 → Launch instance**. Region `us-west-2`.
+1. Console → **EC2 → Launch instance**. Region `ap-southeast-2`.
 2. Name `finmate-api`.
-3. Image: **Amazon Linux 2023**.
-4. Type: a **Free tier eligible** one, for example `t3.micro`.
+3. Image: **Amazon Linux 2023 AMI**, **64-bit (x86)**.
+4. Type: `t3.micro`.
 5. Key pair: create one, for example `finmate.pem`. Keep the file safe.
 6. Network: tick **Allow SSH from My IP**, **Allow HTTPS** and **Allow HTTP**.
-7. Storage: 30 GB **gp3**.
+7. Storage: 20 GB **gp3**.
 8. **Advanced details → IAM instance profile**: pick `finmate-ec2`.
-9. **Advanced details → Metadata response hop limit**: set `2`.
+9. **Advanced details → Credit specification**: **Standard**.
 10. Click **Launch instance**. Note the **Public IPv4 address**, for example `34.123.45.67`.
 
-Hop limit `2` lets the Docker containers reach the IAM role.
+Amazon Linux 2023 sets the metadata hop limit to `2`. That lets the Docker containers reach the IAM role.
+
+If you skipped step 8, attach the role later: **Actions → Security → Modify IAM role**.
 
 ## 4. Install Docker and swap
 
@@ -81,11 +85,11 @@ ENVIRONMENT=production
 OPENAI_API_KEY=<your key>
 JWT_SECRET=<a long random string>
 DATABASE_URL=<the Neon URL>
-REDIS_URL=<the Upstash rediss:// URL>
+REDIS_URL=<the Upstash rediss:// URL, not the redis-cli command>
 COOKIE_SECURE=true
 API_DOMAIN=34-123-45-67.sslip.io
 S3_BUCKET=finmate-uploads-<your-name>
-S3_REGION=us-west-2
+S3_REGION=ap-southeast-2
 REDIS_BLOCK_MS=60000
 OUTBOX_IDLE_SLEEP_SECONDS=1800
 RUN_SWEEP_INTERVAL_SECONDS=1800
@@ -132,7 +136,8 @@ docker compose --env-file .env.prod logs -f --tail 100 agent-worker
 free -h
 ```
 
-If uploads fail with `NoCredentialsError`, check the IAM role and the hop limit in step 3.
+If uploads fail with `NoCredentialsError`, check the IAM role in step 3.
+Inside a container, `python -c "import boto3; print(boto3.client('sts').get_caller_identity()['Arn'])"` should print the role.
 
 ## If the machine is stopped and started
 

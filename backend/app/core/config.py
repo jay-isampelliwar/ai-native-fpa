@@ -97,7 +97,7 @@ class Settings(BaseSettings):
 
     UPLOAD_DIR: str = "var/uploads"
     S3_BUCKET: str | None = None
-    S3_REGION: str = "us-west-2"
+    S3_REGION: str = "ap-southeast-2"
     MAX_DOCUMENT_BYTES: int = 10 * 1024 * 1024
     MAPPING_MODEL: str | None = None
     PAGE_MODEL: str | None = None

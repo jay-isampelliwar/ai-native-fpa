@@ -18,13 +18,13 @@ esac
 PLUGINS=/usr/local/lib/docker/cli-plugins
 sudo mkdir -p "$PLUGINS"
 
-if ! docker compose version >/dev/null 2>&1; then
+if [ ! -x "$PLUGINS/docker-compose" ]; then
   sudo curl -fsSL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-${ARCH}" \
     -o "$PLUGINS/docker-compose"
   sudo chmod +x "$PLUGINS/docker-compose"
 fi
 
-if ! docker buildx version >/dev/null 2>&1; then
+if [ ! -x "$PLUGINS/docker-buildx" ]; then
   BUILDX_TAG="$(curl -fsSL https://api.github.com/repos/docker/buildx/releases/latest | grep -m1 '"tag_name"' | cut -d '"' -f4)"
   sudo curl -fsSL "https://github.com/docker/buildx/releases/download/${BUILDX_TAG}/buildx-${BUILDX_TAG}.linux-${BUILDX_ARCH}" \
     -o "$PLUGINS/docker-buildx"

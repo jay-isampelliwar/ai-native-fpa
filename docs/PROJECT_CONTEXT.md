@@ -340,7 +340,7 @@ ai-native-fpa/
   - All four app services use one image, built from `backend/`. `--watch` syncs `backend/app` and restarts.
   - Inside compose, `DATABASE_URL` and `REDIS_URL` point at the `postgres` and `redis` services.
   - `infra/` is in `.gitignore`, so this file lives only on the developer's machine.
-- **Production:** `backend/docker-compose.yml` on one AWS EC2 machine (free tier, `us-west-2`). Steps in `backend/deploy/README.md`.
+- **Production:** `backend/docker-compose.yml` on one AWS EC2 machine (free tier, `ap-southeast-2` Sydney). Steps in `backend/deploy/README.md`.
   - `api`, `outbox`, `agent-worker`, `memory-worker`, `document-worker` and `caddy`. No Postgres or Redis service.
   - Postgres is on Neon and Redis is on Upstash; both URLs come from `backend/.env.prod`.
   - Uploaded files go to the S3 bucket in `S3_BUCKET` (`app/features/documents/storage.py`). The EC2 IAM role signs in, so there are no AWS keys.
