@@ -333,7 +333,8 @@ ai-native-fpa/
 
 ### 1.6 Runtime and deployment
 
-- No CI config. Two compose files, one per place the backend runs.
+- CI/CD is `.github/workflows/backend.yml`: tests on every PR; on `main`, tests, image to GHCR, deploy to EC2 through AWS SSM.
+- Two compose files, one per place the backend runs.
 - **Local:** `infra/docker-compose.yml`, run from the repo root with
   `docker compose --env-file backend/.env -f infra/docker-compose.yml up --watch`.
   - `postgres` (port 5433), `redis` (port 6380, AOF on), `api` (port 8000), `outbox`, `agent-worker`, `memory-worker`.
@@ -1163,7 +1164,7 @@ Ordered by impact. Items marked **Resolved** or **Partly resolved** are kept for
 **4.10 Scaling and deployment**
 
 - Every service is a compose service. Production is one small AWS EC2 machine (`backend/deploy/`), with Neon, Upstash and S3.
-  There is no CI and no autoscaling.
+  There is no autoscaling. Pushes to `main` deploy through `.github/workflows/backend.yml`.
 - Crashed runs are failed, not resumed. The `TODO(idempotency)` in the agent worker sweep notes that resuming is now
   safe for write tools.
 

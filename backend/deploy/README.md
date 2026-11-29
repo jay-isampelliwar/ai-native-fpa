@@ -118,15 +118,47 @@ Then upload one file in the app. It should show in the S3 bucket under your user
 
 On the frontend host, set `BACKEND_ORIGIN=https://34-123-45-67.sslip.io` and redeploy.
 
-## Update after a code change
+## 8. CI/CD
+
+[.github/workflows/backend.yml](../../.github/workflows/backend.yml) runs on every change under `backend/`.
+
+- Pull request: tests run on Postgres 18 with pgvector, and Redis.
+- Push to `main`: tests, then the image goes to GHCR, then the machine deploys it.
+- The deploy runs [deploy.sh](deploy.sh) through AWS SSM. No SSH port, no stored keys.
+- `deploy.sh` pulls the image, runs `alembic upgrade head`, restarts and removes old images.
+- Last, the workflow calls `/health` on the live address.
+
+One-time setup:
+
+1. **IAM → Roles →** your EC2 role **→ Add permissions**: attach `AmazonSSMManagedInstanceCore`.
+2. **Systems Manager → Fleet Manager**: wait until the machine shows as **Online**.
+3. **IAM → Identity providers → Add provider → OpenID Connect**.
+   URL `https://token.actions.githubusercontent.com`, audience `sts.amazonaws.com`.
+4. **IAM → Roles → Create role → Custom trust policy**: paste [github-trust-policy.json](github-trust-policy.json).
+   Change `YOUR_ACCOUNT_ID`. Name the role `finmate-github-deploy`.
+5. On that role, **Add permissions → Create inline policy → JSON**: paste [github-deploy-policy.json](github-deploy-policy.json).
+   Change `YOUR_ACCOUNT_ID` and `YOUR_INSTANCE_ID`.
+6. GitHub repo **→ Settings → Environments → New environment** `production`.
+7. In `production`, add secret `AWS_DEPLOY_ROLE_ARN` with the role ARN.
+8. In `production`, add variables `EC2_INSTANCE_ID` (like `i-0abc...`) and `API_DOMAIN` (like `13-210-155-164.sslip.io`).
+9. After the first build, open the package **ai-native-fpa-backend** on GitHub.
+   **Package settings → Change visibility → Public**, so the machine can pull it without a login.
+
+The image has no secrets. `.env` and `.env.prod` are in `.dockerignore`, and CI builds from git only.
+
+The trust policy only lets jobs in the `production` environment of this repo deploy.
+
+## Deploy by hand
+
+On the machine, in `~/ai-native-fpa`:
 
 ```bash
-cd ~/ai-native-fpa && git pull
-cd backend
-docker compose --env-file .env.prod up -d --build
+git pull
+bash backend/deploy/deploy.sh
 ```
 
-Run `alembic upgrade head` again when a new migration is added.
+This pulls the `latest` image. To build on the machine instead:
+`docker compose --env-file .env.prod up -d --build` in `backend/`.
 
 ## Debug
 
