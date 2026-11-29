@@ -8,7 +8,7 @@
 > | UUID ids | `BIGINT` identity ids, like every other table |
 > | `app/workers/`, `app/events/`, `redis_streams.py`, `memory_service.py` | `app/features/outbox/`, `app/features/memory/`, and stream helpers in `app/core/redis.py` |
 > | Run worker inside the FastAPI process | Runs go through a Redis stream to a separate agent worker process |
-> | Backend on Render | One GCP free-tier VM with Docker Compose; Postgres on Neon, Redis on Upstash |
+> | Backend on Render | One AWS free-tier EC2 machine with Docker Compose; Postgres on Neon, Redis on Upstash |
 > | Optional `memory_embeddings` | Not built. No vector store in v1 |
 >
 > For how the pipeline works today, read section 3.4 of [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)

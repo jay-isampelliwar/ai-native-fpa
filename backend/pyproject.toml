@@ -33,6 +33,7 @@ dependencies = [
     "httpx>=0.28.1",
     "langfuse>=5.2.0",
     "pgvector>=0.5.1",
+    "boto3>=1.44.13",
 ]
 
 [dependency-groups]

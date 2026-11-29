@@ -71,7 +71,7 @@ backend/
 ├── scripts/market_data/        download, build and load stock and fund data
 ├── tests/                      agent/, approvals/, tools/, documents/, runs/, memory/,
 │                               outbox/, observability/, calc/, core/, voice/, integration/
-├── deploy/                     Caddyfile, setup-vm.sh, README.md
+├── deploy/                     Caddyfile, setup-ec2.sh, s3-policy.json, README.md
 ├── Dockerfile
 ├── docker-compose.yml          production stack
 └── pyproject.toml, uv.lock

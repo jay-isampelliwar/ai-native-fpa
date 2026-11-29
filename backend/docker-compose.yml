@@ -1,6 +1,6 @@
-# Production stack for the GCP e2-micro VM.
-# Postgres is on Neon and Redis is on Upstash, so neither runs here.
-# Run from backend/ on the VM:
+# Production stack for the AWS EC2 free tier machine.
+# Postgres is on Neon, Redis is on Upstash and uploads are in S3, so none of them runs here.
+# Run from backend/ on the machine:
 #   docker compose --env-file .env.prod up -d --build
 # Local development lives in infra/docker-compose.yml.
 
@@ -25,8 +25,6 @@ services:
     container_name: ai-native-fpa-api
     expose:
       - "8000"
-    volumes:
-      - uploads:/app/var/uploads
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
       interval: 30s
@@ -58,8 +56,6 @@ services:
     <<: *app
     container_name: ai-native-fpa-document-worker
     command: ["python", "-m", "app.features.knowledge.worker"]
-    volumes:
-      - uploads:/app/var/uploads
     depends_on: *after-api
     stop_grace_period: 60s
 
@@ -86,6 +82,5 @@ services:
         max-file: "3"
 
 volumes:
-  uploads:
   caddy_data:
   caddy_config:

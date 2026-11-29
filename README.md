@@ -274,7 +274,7 @@ Example, the idempotent retry:
 | Tracing | Langfuse, with span masking |
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Recharts, Framer Motion, KaTeX, lucide icons |
 | Tests | pytest, pytest-asyncio |
-| Deploy | Docker, Docker Compose, Caddy (HTTPS), Neon Postgres, Upstash Redis |
+| Deploy | AWS EC2, S3, Docker, Docker Compose, Caddy (HTTPS), Neon Postgres, Upstash Redis |
 
 ---
 
@@ -307,7 +307,7 @@ ai-native-fpa/
 │   ├── alembic/versions/      25 migrations
 │   ├── scripts/market_data/   download and load stock, fund and portfolio data
 │   ├── tests/                 457 tests, one folder per area
-│   ├── deploy/                Caddyfile, VM setup script, deploy guide
+│   ├── deploy/                Caddyfile, EC2 setup script, S3 policy, deploy guide
 │   ├── Dockerfile
 │   └── docker-compose.yml     production stack
 ├── frontend/
@@ -434,8 +434,8 @@ uv run pytest
 
 The demo runs at zero cost.
 
-- One free-tier GCP e2-micro VM runs the API, the three workers and Caddy for HTTPS ([backend/docker-compose.yml](backend/docker-compose.yml)).
-- Postgres is on Neon and Redis is on Upstash.
+- One free-tier AWS EC2 machine runs the API, the workers and Caddy for HTTPS ([backend/docker-compose.yml](backend/docker-compose.yml)).
+- Postgres is on Neon, Redis is on Upstash and uploaded files are in S3.
 - All four backend services share one image ([Dockerfile](backend/Dockerfile)).
 - Step-by-step guide: [backend/deploy/README.md](backend/deploy/README.md).
 
@@ -450,7 +450,7 @@ The demo runs at zero cost.
 | [docs/document-import.md](docs/document-import.md) | Design of the document import. |
 | [docs/folder.md](docs/folder.md) | Folder map of the backend and frontend. |
 | [docs/MEMORY_IMPLEMENTATION_HANDOFF.md](docs/MEMORY_IMPLEMENTATION_HANDOFF.md) | The original plan for the memory pipeline, with a note on what changed when it was built. |
-| [backend/deploy/README.md](backend/deploy/README.md) | Deploy guide for the free-tier VM. |
+| [backend/deploy/README.md](backend/deploy/README.md) | Deploy guide for the free-tier AWS EC2 machine. |
 | [frontend/DESIGN.md](frontend/DESIGN.md) | The design system: colours, type, spacing and components. |
 
 ---
