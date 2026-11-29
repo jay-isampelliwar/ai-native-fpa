@@ -172,6 +172,14 @@ export const auth = {
     });
   },
 
+  /**
+   * Make a demo user with its own copy of the sample data and sign it in. Answers 429 when too
+   * many demos were started from this address in the last hour, or by everyone today.
+   */
+  startDemo() {
+    return request<CurrentUser>("/api/auth/demo", { method: "POST" });
+  },
+
   /** Clear the session cookie. */
   signOut() {
     return request<void>("/api/auth/signout", { method: "POST" });

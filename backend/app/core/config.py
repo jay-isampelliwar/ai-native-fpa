@@ -118,6 +118,14 @@ class Settings(BaseSettings):
     DOCUMENT_WORKER_RETRY_LIMIT: int = 3
     DOCUMENT_WORKER_CLAIM_AFTER_SECONDS: int = 600
 
+    DEMO_MAX_MESSAGES: int = 20
+    DEMO_MAX_PER_IP_PER_HOUR: int = 5
+    DEMO_MAX_PER_DAY: int = 50
+    DEMO_KEEP_DAYS: int = 7
+    DEMO_CLEANUP_INTERVAL_SECONDS: float = 3600
+    DEMO_CLEANUP_BATCH_SIZE: int = 20
+    REDIS_DEMO_PREFIX: str = "ai-native-fpa:demo"
+
     LANGFUSE_PUBLIC_KEY: str | None = None
     LANGFUSE_SECRET_KEY: SecretStr | None = None
     LANGFUSE_BASE_URL: str = "https://cloud.langfuse.com"

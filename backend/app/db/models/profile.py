@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Boolean, Date, Identity, Index, SmallInteger, String, false
+from sqlalchemy import BigInteger, Boolean, Date, Identity, Index, SmallInteger, String, false, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.enums import FamilyRelation, RiskAppetite
@@ -16,6 +16,10 @@ class User(Base):
 
     __tablename__ = "users"
 
+    __table_args__ = (
+        Index("ix_users_demo_created_at", "created_at", postgresql_where=text("is_demo")),
+        )
+
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
@@ -25,6 +29,7 @@ class User(Base):
     risk_appetite: Mapped[RiskAppetite | None] = mapped_column(db_enum(RiskAppetite, "risk_appetite"))
     retirement_age: Mapped[int | None] = mapped_column(SmallInteger)
     life_expectancy: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="85")
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()
 

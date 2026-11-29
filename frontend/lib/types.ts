@@ -11,6 +11,8 @@ export interface CurrentUser {
   id: number;
   name: string;
   email: string;
+  /** A one-click demo user with sample data, a message cap, and no password. */
+  is_demo: boolean;
 }
 
 export type RunStatus =

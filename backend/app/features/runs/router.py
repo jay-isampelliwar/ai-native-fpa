@@ -9,6 +9,7 @@ from app.db.session import get_session
 from app.features.approvals.exceptions import ApprovalExpired, ApprovalNotFound, ApprovalNotPending
 from app.features.approvals.schemas import ApprovalDecisionRequest
 from app.features.approvals.service import ApprovalService
+from app.features.demo.exceptions import DemoMessagesUsedUp
 from app.features.documents.service import DocumentNotFound
 from app.features.runs.exceptions import ConversationNotFound, RunAlreadyActive, RunNotFound
 from app.features.runs.repository import RunRepository
@@ -52,6 +53,9 @@ async def create_run(
 
     except RunAlreadyActive as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "A reply is still in progress in this conversation") from exc
+
+    except DemoMessagesUsedUp as exc:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Demo limit reached. Sign up to continue.") from exc
 
 
 @router.get("/{run_id}/events")

@@ -1,6 +1,6 @@
-"""The auth routes: sign up, sign in, sign out, and who is signed in."""
+"""The auth routes: sign up, sign in, start a demo, sign out, and who is signed in."""
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user_id
@@ -11,6 +11,9 @@ from app.features.auth.repository import UserRepository
 from app.features.auth.schemas import SignInRequest, SignUpRequest, UserOut
 from app.features.auth.security import SESSION_COOKIE, create_token
 from app.features.auth.service import AuthService
+from app.features.demo.exceptions import DemoLimitReached
+from app.features.demo.limits import client_ip
+from app.features.demo.service import DemoService
 
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -67,6 +70,26 @@ async def sign_in(
 
     except InvalidCredentials as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password") from exc
+
+    set_session_cookie(response, user.id)
+
+    return UserOut.from_user(user)
+
+
+@router.post("/demo", status_code=status.HTTP_201_CREATED)
+async def start_demo(
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(get_session),
+    ) -> UserOut:
+
+    """Make a demo user with its own copy of the sample data and sign it in, with no form to fill."""
+
+    try:
+        user = await DemoService(session).start(client_ip(request))
+
+    except DemoLimitReached as exc:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many demos were started. Please try again in an hour.") from exc
 
     set_session_cookie(response, user.id)
 

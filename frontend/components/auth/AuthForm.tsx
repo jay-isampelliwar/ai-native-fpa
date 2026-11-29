@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { Eye, EyeOff, LoaderCircle, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -15,7 +15,8 @@ const MIN_PASSWORD = 6;
  * The sign-in and sign-up card. One component, because the two differ only by the name field,
  * the button label and where the footer link goes.
  *
- * Someone already signed in who opens this page is sent straight to the chat.
+ * Someone already signed in who opens this page is sent straight to the chat. A demo user is the
+ * exception: they come here to make a real account, and signing in or up replaces the demo cookie.
  */
 export default function AuthForm({ mode }: { mode: 'signin' | 'signup' }) {
   const router = useRouter();
@@ -30,9 +31,11 @@ export default function AuthForm({ mode }: { mode: 'signin' | 'signup' }) {
 
   const signup = mode === 'signup';
 
+  const signedInForReal = session.status === 'signed-in' && !session.user.is_demo;
+
   useEffect(() => {
-    if (session.status === 'signed-in') router.replace('/');
-  }, [session.status, router]);
+    if (signedInForReal) router.replace('/');
+  }, [signedInForReal, router]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -160,6 +163,16 @@ export default function AuthForm({ mode }: { mode: 'signin' | 'signup' }) {
             {signup ? 'Sign in' : 'Create an account'}
           </Link>
         </p>
+
+        {!signup && (
+          <Link
+            href="/demo"
+            className="mt-4 flex h-11 items-center justify-center gap-2 rounded-xl border border-line text-[14px] font-semibold text-primary transition hover:border-line-strong"
+          >
+            <Sparkles size={15} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+            Try the demo, no sign up
+          </Link>
+        )}
       </div>
     </div>
   );

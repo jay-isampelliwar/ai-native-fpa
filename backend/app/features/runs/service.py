@@ -4,10 +4,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.forms import FORM_TITLES
-from app.db.models import Conversation
+from app.core.config import get_settings
+from app.db.models import Conversation, User
 from app.db.enums import RunStatus
 from app.features.approvals.service import CANCELLED, NEW_MESSAGE, ApprovalService
 from app.features.conversations.titles import title_from
+from app.features.demo.exceptions import DemoMessagesUsedUp
+from app.features.demo.service import DemoService
 from app.features.documents.repository import DocumentRepository
 from app.features.documents.service import DocumentNotFound
 from app.features.runs.events import RUN_CANCELLED, RunEvent
@@ -95,6 +98,8 @@ class RunService:
 
         """Return the existing run for a retried request, or reject any pending approval, save a new run with its two messages, commit, and start it."""
 
+        await self.check_demo_messages(user_id)
+
         if body.document_ids:
             body.message = await self.with_attachments(body.message, body.document_ids, user_id)
 
@@ -130,6 +135,18 @@ class RunService:
         await submit(RunJob(START, run.id, conversation_id, user_id, assistant_message.id, user_text=body.message))
 
         return RunResponse.from_run(run)
+
+    async def check_demo_messages(self, user_id: int) -> None:
+
+        """Refuse a new message from a demo user who has already sent every message the demo allows."""
+
+        user = await self.session.get(User, user_id)
+
+        if user is None or not user.is_demo:
+            return
+
+        if await DemoService(self.session).messages_used(user_id) >= get_settings().DEMO_MAX_MESSAGES:
+            raise DemoMessagesUsedUp
 
     async def cancel_run(self, run_id: int, user_id: int) -> RunResponse:
 

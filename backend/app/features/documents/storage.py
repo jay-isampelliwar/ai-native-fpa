@@ -47,6 +47,16 @@ def get_object(
     return s3_client().get_object(Bucket=bucket, Key=key)["Body"].read()
 
 
+def delete_object(
+    bucket: str,
+    key: str
+    ) -> None:
+
+    """Remove the object saved in the bucket under the key; a key that is already gone is not an error."""
+
+    s3_client().delete_object(Bucket=bucket, Key=key)
+
+
 async def save_file(
     user_id: int,
     ending: str,
@@ -82,3 +92,18 @@ async def load_file(relative: str) -> bytes:
         return await asyncio.to_thread(get_object, bucket, relative)
 
     return await asyncio.to_thread((upload_root() / relative).read_bytes)
+
+
+async def delete_file(relative: str) -> None:
+
+    """Remove a saved file by its relative path, from the bucket when one is set, else from the upload folder."""
+
+    bucket = get_settings().S3_BUCKET
+
+    if bucket:
+
+        await asyncio.to_thread(delete_object, bucket, relative)
+
+        return
+
+    await asyncio.to_thread((upload_root() / relative).unlink, missing_ok=True)
