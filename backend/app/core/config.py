@@ -96,6 +96,8 @@ class Settings(BaseSettings):
     MAX_AUDIO_BYTES: int = 4 * 1024 * 1024
 
     UPLOAD_DIR: str = "var/uploads"
+    S3_BUCKET: str | None = None
+    S3_REGION: str = "us-west-2"
     MAX_DOCUMENT_BYTES: int = 10 * 1024 * 1024
     MAPPING_MODEL: str | None = None
     PAGE_MODEL: str | None = None

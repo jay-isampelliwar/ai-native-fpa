@@ -1,41 +1,68 @@
-# Deploy the backend to GCP (free tier)
+# Deploy the backend to AWS (free tier)
 
-One e2-micro VM runs `api`, `outbox`, `agent-worker`, `memory-worker` and Caddy.
-Postgres is on Neon. Redis is on Upstash.
+One EC2 machine runs `api`, `outbox`, `agent-worker`, `memory-worker`, `document-worker` and Caddy.
+Postgres is on Neon. Redis is on Upstash. Uploaded files are in S3.
+
+Region is `us-west-2` (Oregon), near Neon on AWS `us-west-2`.
 
 ## Stay at $0
 
-- Region must be `us-central1`, `us-west1` or `us-east1`.
-- Machine type must be `e2-micro`.
-- Boot disk must be **Standard persistent disk**, 30 GB or less.
-- Use the ephemeral external IP. Do not reserve a static IP.
-- No snapshots, no second VM, no Cloud NAT, no load balancer.
+- Machine type must say **Free tier eligible**, for example `t3.micro`.
+- Disk must be **gp3**, 30 GB or less.
+- Use the auto-assigned public IP. Do not create an Elastic IP.
+- No load balancer, no NAT gateway, no RDS, no ElastiCache.
+- One S3 bucket. Free tier covers 5 GB.
+- Set a **Budget** alert at $1 in **Billing → Budgets**.
 
-## 1. Create the VM
+## 1. Create the S3 bucket
 
-1. Console → **Compute Engine → VM instances → Create instance**.
-2. Name `ai-native-fpa`, region `us-west1` (Oregon, near Neon AWS us-west-2), zone `us-west1-b`.
-3. Machine: **E2 → e2-micro**.
-4. Boot disk → **Change** → Debian 12, **Standard persistent disk**, 30 GB.
-5. Firewall: tick **Allow HTTP traffic** and **Allow HTTPS traffic**.
-6. Click **Create**. Note the **External IP**, for example `34.123.45.67`.
+1. Console → **S3 → Create bucket**.
+2. Name it, for example `finmate-uploads-<your-name>`. Region `us-west-2`.
+3. Keep **Block all public access** ticked.
+4. Click **Create bucket**.
 
-## 2. Install Docker and swap
+## 2. Create the IAM role
+
+The role lets the machine read and write the bucket. No keys go in `.env.prod`.
+
+1. Console → **IAM → Policies → Create policy → JSON**.
+2. Paste [s3-policy.json](s3-policy.json). Change `YOUR_BUCKET` to your bucket name.
+3. Name it `finmate-uploads`. Click **Create policy**.
+4. **IAM → Roles → Create role**. Trusted entity: **AWS service → EC2**.
+5. Attach `finmate-uploads`. Name the role `finmate-ec2`. Click **Create role**.
+
+## 3. Create the EC2 machine
+
+1. Console → **EC2 → Launch instance**. Region `us-west-2`.
+2. Name `finmate-api`.
+3. Image: **Amazon Linux 2023**.
+4. Type: a **Free tier eligible** one, for example `t3.micro`.
+5. Key pair: create one, for example `finmate.pem`. Keep the file safe.
+6. Network: tick **Allow SSH from My IP**, **Allow HTTPS** and **Allow HTTP**.
+7. Storage: 30 GB **gp3**.
+8. **Advanced details → IAM instance profile**: pick `finmate-ec2`.
+9. **Advanced details → Metadata response hop limit**: set `2`.
+10. Click **Launch instance**. Note the **Public IPv4 address**, for example `34.123.45.67`.
+
+Hop limit `2` lets the Docker containers reach the IAM role.
+
+## 4. Install Docker and swap
 
 From your Mac:
 
 ```bash
-gcloud compute scp backend/deploy/setup-vm.sh ai-native-fpa:~ --zone us-west1-b
-gcloud compute ssh ai-native-fpa --zone us-west1-b
-bash setup-vm.sh
+chmod 400 finmate.pem
+scp -i finmate.pem backend/deploy/setup-ec2.sh ec2-user@34.123.45.67:~
+ssh -i finmate.pem ec2-user@34.123.45.67
+bash setup-ec2.sh
 exit
 ```
 
 Log in again so the `docker` group applies.
 
-## 3. Copy the code and the prod env
+## 5. Copy the code and the prod env
 
-On the VM:
+On the machine:
 
 ```bash
 git clone https://github.com/<you>/ai-native-fpa.git
@@ -44,30 +71,34 @@ git clone https://github.com/<you>/ai-native-fpa.git
 From your Mac:
 
 ```bash
-gcloud compute scp backend/.env.prod ai-native-fpa:~/ai-native-fpa/backend/.env.prod --zone us-west1-b
+scp -i finmate.pem backend/.env.prod ec2-user@34.123.45.67:~/ai-native-fpa/backend/.env.prod
 ```
 
 `.env.prod` must have:
 
 ```
 ENVIRONMENT=production
+OPENAI_API_KEY=<your key>
+JWT_SECRET=<a long random string>
 DATABASE_URL=<the Neon URL>
 REDIS_URL=<the Upstash rediss:// URL>
 COOKIE_SECURE=true
 API_DOMAIN=34-123-45-67.sslip.io
+S3_BUCKET=finmate-uploads-<your-name>
+S3_REGION=us-west-2
 REDIS_BLOCK_MS=60000
 OUTBOX_IDLE_SLEEP_SECONDS=1800
 RUN_SWEEP_INTERVAL_SECONDS=1800
 ```
 
-`API_DOMAIN` is the external IP with dashes, plus `.sslip.io`. It needs no setup.
+`API_DOMAIN` is the public IP with dashes, plus `.sslip.io`. It needs no setup.
 
 The last three slow the idle loops, so Neon can sleep and Upstash stays under its free limit.
 Memories save up to 30 minutes late. Chat itself is not delayed.
 
-## 4. Migrate and start
+## 6. Migrate and start
 
-On the VM, in `~/ai-native-fpa/backend`:
+On the machine, in `~/ai-native-fpa/backend`:
 
 ```bash
 docker compose --env-file .env.prod build
@@ -77,7 +108,9 @@ docker compose --env-file .env.prod up -d
 
 Check: `curl https://34-123-45-67.sslip.io/health`
 
-## 5. Point the frontend at it
+Then upload one file in the app. It should show in the S3 bucket under your user id.
+
+## 7. Point the frontend at it
 
 On the frontend host, set `BACKEND_ORIGIN=https://34-123-45-67.sslip.io` and redeploy.
 
@@ -99,6 +132,8 @@ docker compose --env-file .env.prod logs -f --tail 100 agent-worker
 free -h
 ```
 
-## If the VM is stopped and started
+If uploads fail with `NoCredentialsError`, check the IAM role and the hop limit in step 3.
 
-The ephemeral IP can change. Update `API_DOMAIN` and `BACKEND_ORIGIN`, then `up -d` again.
+## If the machine is stopped and started
+
+The public IP changes. Update `API_DOMAIN` and `BACKEND_ORIGIN`, then `up -d` again.

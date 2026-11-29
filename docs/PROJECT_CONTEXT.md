@@ -30,7 +30,7 @@ Between `04f8eb8` (30 October 2026) and `0117815`, 30 commits added:
 - `CHAT_MODEL` is now `gpt-5.6-luna` with `reasoning_effort="none"`; `langsmith` was removed;
 - tool count went from 22 to **38**, and a new intent `MARKET_INFO`;
 - From `main`: local Docker moved to `infra/docker-compose.yml`; `backend/docker-compose.yml` is now production
-  (GCP VM + Caddy, with Neon Postgres and Upstash Redis), and Redis wait times became settings.
+  (AWS EC2 + Caddy, with Neon Postgres, Upstash Redis and S3 uploads), and Redis wait times became settings.
 
 Since `71b5d8b` (29 October 2026) the backend is **multi-process**:
 - runs go through a **Redis job queue** (`ai-native-fpa:runs`) to a separate **agent worker**, which claims each run in Postgres and keeps a heartbeat;
@@ -312,7 +312,7 @@ ai-native-fpa/
 │   ├── tests/                   agent/, approvals/, tools/, calc/, core/, runs/, outbox/, memory/, voice/,
 │   │                            observability/, documents/, integration/
 │   ├── Dockerfile, docker-compose.yml (production), .dockerignore
-│   ├── deploy/                  Caddyfile, setup-vm.sh, README.md (GCP VM steps)
+│   ├── deploy/                  Caddyfile, setup-ec2.sh, s3-policy.json, README.md (AWS EC2 steps)
 │   └── docs/ROADMAP.md          stale, describes the wiped backend
 ├── frontend/
 │   ├── app/                     page.tsx (planner), signin/, signup/
@@ -340,9 +340,11 @@ ai-native-fpa/
   - All four app services use one image, built from `backend/`. `--watch` syncs `backend/app` and restarts.
   - Inside compose, `DATABASE_URL` and `REDIS_URL` point at the `postgres` and `redis` services.
   - `infra/` is in `.gitignore`, so this file lives only on the developer's machine.
-- **Production:** `backend/docker-compose.yml` on one GCP e2-micro VM (free tier). Steps in `backend/deploy/README.md`.
-  - `api`, `outbox`, `agent-worker`, `memory-worker` and `caddy`. No Postgres or Redis service.
+- **Production:** `backend/docker-compose.yml` on one AWS EC2 machine (free tier, `us-west-2`). Steps in `backend/deploy/README.md`.
+  - `api`, `outbox`, `agent-worker`, `memory-worker`, `document-worker` and `caddy`. No Postgres or Redis service.
   - Postgres is on Neon and Redis is on Upstash; both URLs come from `backend/.env.prod`.
+  - Uploaded files go to the S3 bucket in `S3_BUCKET` (`app/features/documents/storage.py`). The EC2 IAM role signs in, so there are no AWS keys.
+  - With `S3_BUCKET` empty, as on a laptop, files stay on local disk under `UPLOAD_DIR`.
   - Caddy serves HTTPS for `API_DOMAIN` (an `sslip.io` name) and proxies to `api:8000` (`backend/deploy/Caddyfile`).
 - `agent-worker` and `memory-worker` can scale (`--scale memory-worker=3`); each copy reads Redis under its own `hostname:pid` name.
 - The image leaves out `tests`, `docs`, `var`, `.env` and `.env.prod` (`.dockerignore`).
@@ -1160,7 +1162,7 @@ Ordered by impact. Items marked **Resolved** or **Partly resolved** are kept for
 
 **4.10 Scaling and deployment**
 
-- Every service is a compose service. Production is one small GCP VM (`backend/deploy/`), with Neon and Upstash.
+- Every service is a compose service. Production is one small AWS EC2 machine (`backend/deploy/`), with Neon, Upstash and S3.
   There is no CI and no autoscaling.
 - Crashed runs are failed, not resumed. The `TODO(idempotency)` in the agent worker sweep notes that resuming is now
   safe for write tools.
