@@ -8,6 +8,7 @@ from langgraph.prebuilt import ToolNode
 from pydantic import BaseModel, ValidationError, field_validator
 from sqlalchemy.exc import OperationalError
 
+from app.agent.context import PlannerContext
 from app.agent.tools import policies
 from app.agent.tools.wrapper import finish_tool_call
 from app.agent.tools.results import (
@@ -132,14 +133,14 @@ async def run_tools(*names: str) -> list[ToolMessage]:
 
     """Call the named tools once each through a ToolNode with the wrapper, and return their messages."""
 
-    builder = StateGraph(MessagesState)
+    builder = StateGraph(MessagesState, context_schema=PlannerContext)
 
     builder.add_node("tools", ToolNode([database_down, saves_fine], awrap_tool_call=finish_tool_call))
     builder.add_edge(START, "tools")
 
     calls = [{"name": name, "args": {}, "id": f"call-{index}"} for index, name in enumerate(names)]
 
-    result = await builder.compile().ainvoke({"messages": [AIMessage("", tool_calls=calls)]})
+    result = await builder.compile().ainvoke({"messages": [AIMessage("", tool_calls=calls)]}, context=PlannerContext(user_id=1))
 
     return result["messages"][1:]
 
