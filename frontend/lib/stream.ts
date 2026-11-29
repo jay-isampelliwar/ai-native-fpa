@@ -107,7 +107,21 @@ async function createRun(
   }
 }
 
-function describeFailure(status: number): string {
+/** The backend's own reason, for failures whose wording only the backend knows, such as the demo's message cap. */
+async function readReason(response: Response): Promise<string | null> {
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+
+    return typeof body.detail === "string" ? body.detail : null;
+  } catch {
+    return null;
+  }
+}
+
+async function describeFailure(response: Response): Promise<string> {
+  const status = response.status;
+
+  if (status === 429) return (await readReason(response)) ?? "Too many messages. Please try again later.";
   if (status === 401) {
     reportUnauthorized();
     return "Your session has ended. Please sign in again.";
@@ -131,7 +145,7 @@ export async function streamMessage(
   const created = await createRun(conversationId, outgoing, signal);
 
   if (!created.ok) {
-    handlers.onError(describeFailure(created.status));
+    handlers.onError(await describeFailure(created));
     return;
   }
 
@@ -194,7 +208,7 @@ export async function followRun(
         const response = await fetch(`/api/runs/${runId}/events${query}`, { signal });
 
         if (!response.ok || !response.body) {
-          handlers.onError(response.ok ? "The planner could not be reached." : describeFailure(response.status));
+          handlers.onError(response.ok ? "The planner could not be reached." : await describeFailure(response));
           return;
         }
 

@@ -44,10 +44,11 @@ class UserOut(BaseModel):
     id: int
     name: str
     email: str
+    is_demo: bool
 
     @classmethod
     def from_user(cls, user: User) -> Self:
 
         """Build the response body from a user row."""
 
-        return cls(id=user.id, name=user.name, email=user.email)
+        return cls(id=user.id, name=user.name, email=user.email, is_demo=user.is_demo)

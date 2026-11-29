@@ -61,6 +61,12 @@ services:
     depends_on: *after-api
     stop_grace_period: 60s
 
+  demo-cleanup:
+    <<: *app
+    container_name: ai-native-fpa-demo-cleanup
+    command: ["python", "-m", "app.features.demo.cleanup"]
+    depends_on: *after-api
+
   caddy:
     image: caddy:2.8-alpine
     container_name: ai-native-fpa-caddy
