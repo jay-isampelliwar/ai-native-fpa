@@ -7,6 +7,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
+from app.core.config import get_settings
 from app.db.session import database_url
 
 
@@ -18,6 +19,7 @@ CHECKPOINT_TABLES = frozenset({
     })
 
 POOL_MAX_SIZE = 10
+POOL_MAX_IDLE_SECONDS = 240
 
 
 def checkpointer_url() -> str:
@@ -30,13 +32,20 @@ def checkpointer_url() -> str:
 @asynccontextmanager
 async def open_checkpointer() -> AsyncGenerator[AsyncPostgresSaver, None]:
 
-    """Open a connection pool, create the checkpoint tables if missing, and close the pool on exit."""
+    """Open a pool that checks each connection before lending it, create the checkpoint tables if missing, and close the pool on exit."""
 
     pool = AsyncConnectionPool(
         checkpointer_url(),
         max_size=POOL_MAX_SIZE,
+        max_idle=POOL_MAX_IDLE_SECONDS,
+        check=AsyncConnectionPool.check_connection,
         open=False,
-        kwargs={"autocommit": True, "prepare_threshold": None, "row_factory": dict_row},
+        kwargs={
+            "autocommit": True,
+            "prepare_threshold": None,
+            "row_factory": dict_row,
+            "connect_timeout": get_settings().DB_CONNECT_TIMEOUT_SECONDS,
+            },
         )
 
     await pool.open()
