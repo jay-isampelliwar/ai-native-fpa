@@ -333,7 +333,7 @@ ai-native-fpa/
 
 ### 1.6 Runtime and deployment
 
-- CI/CD is `.github/workflows/backend.yml`: tests on every PR; on `main`, tests, image to GHCR, deploy to EC2 through AWS SSM.
+- CI/CD is `.github/workflows/backend.yml`: tests on every PR; on `main`, tests, then the image to GHCR. A systemd timer on EC2 (`backend/deploy/auto-deploy.sh`) deploys each new image within 2 minutes.
 - Two compose files, one per place the backend runs.
 - **Local:** `infra/docker-compose.yml`, run from the repo root with
   `docker compose --env-file backend/.env -f infra/docker-compose.yml up --watch`.
@@ -1164,7 +1164,7 @@ Ordered by impact. Items marked **Resolved** or **Partly resolved** are kept for
 **4.10 Scaling and deployment**
 
 - Every service is a compose service. Production is one small AWS EC2 machine (`backend/deploy/`), with Neon, Upstash and S3.
-  There is no autoscaling. Pushes to `main` deploy through `.github/workflows/backend.yml`.
+  There is no autoscaling. Pushes to `main` build the image in `.github/workflows/backend.yml`, and the EC2 timer deploys it.
 - Crashed runs are failed, not resumed. The `TODO(idempotency)` in the agent worker sweep notes that resuming is now
   safe for write tools.
 

@@ -1,6 +1,6 @@
 # Production stack for the AWS EC2 free tier machine.
 # Postgres is on Neon, Redis is on Upstash and uploads are in S3, so none of them runs here.
-# CI builds the image to GHCR and runs deploy/deploy.sh on the machine through AWS SSM.
+# CI builds the image to GHCR. A timer on the machine runs deploy/auto-deploy.sh, which runs deploy/deploy.sh.
 # By hand, from backend/ on the machine:
 #   bash deploy/deploy.sh            pull :latest, migrate, restart
 #   docker compose --env-file .env.prod up -d --build    build on the machine instead

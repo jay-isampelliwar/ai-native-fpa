@@ -1,6 +1,7 @@
 # Backend CI/CD.
 # Pull request: run the tests.
-# Push to main: run the tests, build the image to GHCR, then deploy to EC2 through AWS SSM.
+# Push to main: run the tests, then build the image to GHCR tagged with the commit.
+# The EC2 machine checks every 2 minutes and deploys a new image itself (backend/deploy/auto-deploy.sh).
 # Setup steps are in backend/deploy/README.md under "CI/CD".
 
 name: backend
@@ -22,7 +23,6 @@ permissions:
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/ai-native-fpa-backend
-  AWS_REGION: ap-southeast-2
 
 jobs:
   test:
@@ -113,58 +113,3 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment: production
-    concurrency:
-      group: backend-deploy
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      id-token: write
-
-    steps:
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
-
-      - name: Send deploy command
-        id: send
-        env:
-          INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
-          SHA: ${{ github.sha }}
-        run: |
-          script="cd /home/ec2-user/ai-native-fpa && sudo -u ec2-user git fetch --quiet origin && sudo -u ec2-user git checkout --quiet --force -B main $SHA && sudo -iu ec2-user bash /home/ec2-user/ai-native-fpa/backend/deploy/deploy.sh $SHA"
-          params=$(jq -nc --arg s "$script" '{commands: [$s], executionTimeout: ["900"]}')
-          id=$(aws ssm send-command \
-            --instance-ids "$INSTANCE_ID" \
-            --document-name AWS-RunShellScript \
-            --comment "deploy $SHA" \
-            --parameters "$params" \
-            --query Command.CommandId --output text)
-          echo "id=$id" >> "$GITHUB_OUTPUT"
-
-      - name: Wait for deploy
-        env:
-          INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
-          COMMAND_ID: ${{ steps.send.outputs.id }}
-        run: |
-          for _ in $(seq 1 90); do
-            status=$(aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$INSTANCE_ID" --query Status --output text 2>/dev/null || echo Pending)
-            case "$status" in
-              Success|Failed|Cancelled|TimedOut|Cancelling) break ;;
-            esac
-            sleep 10
-          done
-          aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$INSTANCE_ID" \
-            --query '[StandardOutputContent, StandardErrorContent]' --output text || true
-          echo "Deploy status: $status"
-          test "$status" = Success
-
-      - name: Health check
-        env:
-          API_DOMAIN: ${{ vars.API_DOMAIN }}
-        run: curl -fsS --retry 10 --retry-delay 6 --retry-all-errors "https://$API_DOMAIN/health"

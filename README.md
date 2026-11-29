@@ -437,7 +437,7 @@ The demo runs at zero cost.
 - One free-tier AWS EC2 machine runs the API, the workers and Caddy for HTTPS ([backend/docker-compose.yml](backend/docker-compose.yml)).
 - Postgres is on Neon, Redis is on Upstash and uploaded files are in S3.
 - All backend services share one image ([Dockerfile](backend/Dockerfile)).
-- GitHub Actions tests every change, builds the image to GHCR and deploys `main` through AWS SSM ([backend.yml](.github/workflows/backend.yml)).
+- GitHub Actions tests every change, builds the image to GHCR, and the machine deploys each new `main` image within 2 minutes ([backend.yml](.github/workflows/backend.yml)).
 - Step-by-step guide: [backend/deploy/README.md](backend/deploy/README.md).
 
 ---
