@@ -421,18 +421,41 @@ export interface ConversationDetail {
 }
 
 /**
- * Where one upload is: waiting for a confirmed column mapping, parsed and waiting for review,
- * imported, undone (`rejected`) or failed with a reason.
+ * Where one upload is: waiting for the person (what kind it is, columns, password, OK for the
+ * model), parsed and waiting for review, imported, undone (`rejected`), being made searchable
+ * (`indexing`), searchable from chat (`indexed`), replaced by a newer copy, or failed with a reason.
  */
 export type DocumentStatus =
   | 'uploaded'
+  | 'needs_route'
   | 'needs_mapping'
   | 'needs_password'
   | 'needs_consent'
   | 'parsed'
   | 'imported'
   | 'rejected'
+  | 'indexing'
+  | 'indexed'
+  | 'replaced'
   | 'failed';
+
+/** Which flow an upload took: rows for the records, or a policy or agreement kept for search. */
+export type DocumentRoute = 'records' | 'knowledge';
+
+/** One key fact copied from a policy or agreement, such as its interest rate, with its page. */
+export interface DocumentFact {
+  name: string;
+  label: string;
+  value: string;
+  number: string | null;
+  unit: string | null;
+  page: number | null;
+}
+
+/** Older searchable copies a new upload looks like, waiting for replace or keep both. */
+export interface VersionQuestion {
+  older: { id: number; file: string; title: string | null }[];
+}
 
 export type ImportRowAction = 'create' | 'update' | 'no_change';
 
@@ -542,6 +565,16 @@ export interface DocumentView {
   /** True while the totals do not match and the person has not picked Import anyway. */
   totals_blocked: boolean;
   rows: ImportRowView[];
+  route: DocumentRoute | null;
+  /** Why the fixed rules sent the file where they did. */
+  routing: { route: string; reasons: string[] } | null;
+  document_type: string | null;
+  issuer: string | null;
+  title: string | null;
+  chunk_count: number;
+  facts: DocumentFact[];
+  notes: string[];
+  version_question: VersionQuestion | null;
   created_at: string;
 }
 

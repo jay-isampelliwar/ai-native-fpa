@@ -772,7 +772,7 @@ How a card can end (`Closing` in `features/approvals/service.py`):
 
 | Tool | Preview | `action` | Title |
 |---|---|---|---|
-| `delete_record` | `remove_preview` | `remove` | "Remove this …?" with a note, e.g. "This only removes it from Mosaic…" |
+| `delete_record` | `remove_preview` | `remove` | "Remove this …?" with a note, e.g. "This only removes it from FinMate…" |
 | `update_record` | `change_preview` | `change` | only fields whose value really changes (`real_changes`) |
 | `update_record` on a holding with a new `isin` | `move_preview` | `change` | "Move this holding to another fund?" |
 | `add_stock_or_fund` (amount, no units) | `confirm_preview` | `confirm` | "Is this right?" — amount ÷ price = units |

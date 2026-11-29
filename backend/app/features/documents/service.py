@@ -1,4 +1,4 @@
-"""The upload flow: check and save the file, pick its family or mapping, parse it into rows, and hold them for review."""
+"""The upload flow: check and save the file, route it by fixed rules, then parse records for review or queue a policy for search."""
 
 import asyncio
 import hashlib
@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.db.enums import DocumentStatus, ImportRowAction, ImportRowStatus
+from app.db.enums import DocumentRoute, DocumentStatus, ImportRowAction, ImportRowStatus
 from app.db.models import Document, ImportRow
 from app.features.documents.checks import counts, ready, run_checks
 from app.features.documents.fields import TABLE_FIELDS, dated_tables, read_value
@@ -32,7 +32,11 @@ from app.features.documents.matching import instrument_by_answer
 from app.features.documents.normalize import NotReadable
 from app.features.documents.schemas import AnswerIn, RowEdit, SheetChoice
 from app.features.documents.storage import load_file, save_file
+from app.features.documents.routing import SPREADSHEET_ENDINGS, Route, RouteDecision, decide_route
 from app.features.documents.writer import WRITE_ERRORS, Writer, write_reason
+from app.features.knowledge.reader import KnowledgePage, read_knowledge_pages
+from app.features.knowledge.repository import KnowledgeRepository
+from app.features.knowledge.service import queue_indexing, settle_version
 
 
 log = logging.getLogger(__name__)
@@ -167,34 +171,24 @@ class DocumentService:
         password: str | None = None
         ) -> None:
 
-        """Read the file from scratch and save the outcome, waiting for a password or the user's OK where needed, and failing with a plain reason on any error."""
+        """Read the file from scratch, route it by fixed rules, and save the outcome, waiting for the user where needed and failing with a plain reason on any error."""
 
         try:
-            content = await asyncio.to_thread(read_document, ending, data, password)
-            family = classify(content.sheets) if content.sheets else None
-            plans: list[dict[str, Any]] = []
-            pending: list[dict[str, Any]] = []
+            pages: list[KnowledgePage] = []
 
-            if family is not None:
-                result = family.parse(content.sheets)
-                document.family = family.name
+            if ending not in SPREADSHEET_ENDINGS:
+                pages = await asyncio.to_thread(read_knowledge_pages, ending, data, password)
 
-            else:
-                result, pending, plans = await self.parse_unknown(content.sheets)
-                document.family = MAPPED_FAMILY
+            decision = decide_route(ending, pages, document.summary.get("route_choice"))
 
-            if content.pages and not document.summary.get("model_allowed"):
-                await self.wait(document, DocumentStatus.needs_consent, None, {"pending_pages": page_summary(content.pages)})
+            if decision.route == Route.unsure:
+                await self.wait(document, DocumentStatus.needs_route, None, {"routing": decision.as_dict()})
+
+            elif decision.route == Route.knowledge:
+                await self.keep_for_search(document, pages, decision)
 
             else:
-
-                if content.pages:
-                    page_rows, page_notes, page_totals = await self.read_with_model(content.pages)
-                    result.rows.extend(page_rows)
-                    result.notes.extend(page_notes)
-                    result.printed.extend(page_totals)
-
-                await self.save_result(document, result, pending, plans)
+                await self.read_records(document, ending, data, password, decision)
 
         except PasswordNeeded as exc:
             message = "That password did not open the PDF. Try again." if password else str(exc)
@@ -208,6 +202,67 @@ class DocumentService:
             await self.fail(document, "The file could not be read. Nothing was imported.")
 
         await self.session.commit()
+
+    async def keep_for_search(
+        self,
+        document: Document,
+        pages: list[KnowledgePage],
+        decision: RouteDecision
+        ) -> None:
+
+        """Queue a policy or agreement for search once the user allowed the model, since its whole text goes to the model to be embedded."""
+
+        document.route = DocumentRoute.knowledge
+
+        if not document.summary.get("model_allowed"):
+            pending = {"count": len(pages), "pictures": sum(1 for page in pages if page.picture)}
+            await self.wait(document, DocumentStatus.needs_consent, None, {"pending_pages": pending, "routing": decision.as_dict()})
+
+            return
+
+        await self.repository.replace_rows(document.id, [])
+        document.summary = {**kept_summary(document), "routing": decision.as_dict()}
+        await queue_indexing(self.session, document, pages)
+
+    async def read_records(
+        self,
+        document: Document,
+        ending: str,
+        data: bytes,
+        password: str | None,
+        decision: RouteDecision
+        ) -> None:
+
+        """Parse the file into rows for review: a known family, a saved or proposed column plan, and pages read by the model once allowed."""
+
+        document.route = DocumentRoute.records
+        await KnowledgeRepository(self.session).drop_content(document.id)
+        content = await asyncio.to_thread(read_document, ending, data, password)
+        family = classify(content.sheets) if content.sheets else None
+        plans: list[dict[str, Any]] = []
+        pending: list[dict[str, Any]] = []
+
+        if family is not None:
+            result = family.parse(content.sheets)
+            document.family = family.name
+
+        else:
+            result, pending, plans = await self.parse_unknown(content.sheets)
+            document.family = MAPPED_FAMILY
+
+        if content.pages and not document.summary.get("model_allowed"):
+            await self.wait(document, DocumentStatus.needs_consent, None, {"pending_pages": page_summary(content.pages), "routing": decision.as_dict()})
+
+            return
+
+        if content.pages:
+            page_rows, page_notes, page_totals = await self.read_with_model(content.pages)
+            result.rows.extend(page_rows)
+            result.notes.extend(page_notes)
+            result.printed.extend(page_totals)
+
+        document.summary = {**document.summary, "routing": decision.as_dict()}
+        await self.save_result(document, result, pending, plans)
 
     async def read_with_model(self, pages: list[Page]) -> tuple[list[ParsedRow], list[SheetNote], list[dict[str, Any]]]:
 
@@ -261,7 +316,8 @@ class DocumentService:
         """Store the parsed rows, sheet notes and the column plans used, or wait for the user when a sheet's plan failed its checks."""
 
         notes = [note.as_dict() for note in result.notes]
-        base = {**kept_summary(document), "sheets": notes, "plans": plans or [], "printed_totals": result.printed}
+        routing = {"routing": document.summary["routing"]} if "routing" in (document.summary or {}) else {}
+        base = {**kept_summary(document), **routing, "sheets": notes, "plans": plans or [], "printed_totals": result.printed}
 
         if pending:
             document.status = DocumentStatus.needs_mapping
@@ -427,6 +483,41 @@ class DocumentService:
         await self.process(document, file_kind(document.original_filename, data), data, password)
 
         return document
+
+    async def choose_route(
+        self,
+        user_id: int,
+        document_id: int,
+        route: DocumentRoute
+        ) -> Document:
+
+        """Save the user's answer to records or searchable document, for a file the rules could not place, then read it again that way."""
+
+        document = await self.get(user_id, document_id)
+
+        if document.status != DocumentStatus.needs_route:
+            raise MappingNotExpected("This file is not waiting for you to say what kind it is")
+
+        document.summary = {**document.summary, "route_choice": route.value}
+        data = await load_file(document.storage_path)
+        await self.process(document, file_kind(document.original_filename, data), data)
+
+        return document
+
+    async def settle_version(
+        self,
+        user_id: int,
+        document_id: int,
+        keep_both: bool
+        ) -> list[str]:
+
+        """Save the user's answer on older copies of a searchable document, replacing them or keeping both, and return their file names."""
+
+        document = await self.get(user_id, document_id)
+        names = await settle_version(self.session, document, keep_both)
+        await self.session.commit()
+
+        return names
 
     async def allow_model(
         self,
@@ -760,7 +851,7 @@ class DocumentService:
         return document
 
 
-KEPT_SUMMARY_KEYS = ("model_allowed", "locked", "totals_accepted_for")
+KEPT_SUMMARY_KEYS = ("model_allowed", "locked", "totals_accepted_for", "route_choice")
 
 
 def kept_summary(document: Document) -> dict[str, Any]:

@@ -65,6 +65,8 @@ def test_read_tools_are_read() -> None:
         "get_upcoming_events",
         "open_form",
         "get_import_preview",
+        "list_saved_documents",
+        "search_documents",
         }
 
 

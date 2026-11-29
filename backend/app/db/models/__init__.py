@@ -4,7 +4,7 @@ from app.db.models.approvals import ToolApproval
 from app.db.models.assets import BankAccount, FixedDeposit, PhysicalAsset, RetirementAccount
 from app.db.models.cash_flow import Expense, IncomeSource, Transaction
 from app.db.models.coverage import DataCoverage
-from app.db.models.documents import Document, ImportRow, LayoutMapping
+from app.db.models.documents import Document, DocumentChunk, DocumentFact, ImportRow, LayoutMapping
 from app.db.models.investments import FundHolding, Holding, MutualFund, SipPlan, Stock
 from app.db.models.conversations import AgentRun, Conversation, Message, RunEventRecord, ToolCall
 from app.db.models.liabilities import CreditCard, Loan
@@ -24,6 +24,8 @@ __all__ = [
     "CreditCard",
     "DataCoverage",
     "Document",
+    "DocumentChunk",
+    "DocumentFact",
     "Expense",
     "FamilyMember",
     "FixedDeposit",

@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +14,8 @@ from app.db.models import OutboxEvent
 EVENT_VERSION = 1
 
 RUN_AGGREGATE = "agent_run"
+
+DOCUMENT_AGGREGATE = "document"
 
 
 class OutboxRepository:
@@ -67,6 +69,31 @@ class OutboxRepository:
             run_id,
             user_id,
             {"user_id": user_id, "conversation_id": conversation_id, "run_id": run_id},
+            )
+
+    async def add_document_index(
+        self,
+        document_id: int,
+        user_id: int,
+        ) -> int | None:
+
+        """Ask the document worker to index a document, clearing an earlier finished request first so the same file can be indexed again."""
+
+        await self.session.execute(
+            delete(OutboxEvent).where(
+                OutboxEvent.event_type == OutboxEventType.document_index_requested,
+                OutboxEvent.aggregate_type == DOCUMENT_AGGREGATE,
+                OutboxEvent.aggregate_id == document_id,
+                OutboxEvent.status != OutboxStatus.pending,
+                )
+            )
+
+        return await self.add_event(
+            OutboxEventType.document_index_requested,
+            DOCUMENT_AGGREGATE,
+            document_id,
+            user_id,
+            {"user_id": user_id, "document_id": document_id},
             )
 
     async def claim_pending(self, limit: int) -> list[OutboxEvent]:

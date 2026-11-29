@@ -2,6 +2,8 @@
 
 ## Goal
 
+> Policies and agreements take a different path. See [document-knowledge.md](document-knowledge.md).
+
 Put the right values from any financial file into the right tables for the user, with no wrong records.
 
 This is a single-user hobby project. The design stays small on purpose.

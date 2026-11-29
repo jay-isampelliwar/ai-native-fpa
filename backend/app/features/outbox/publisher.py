@@ -1,4 +1,4 @@
-"""The outbox publisher: a loop that moves pending outbox events from Postgres into the Redis memory stream."""
+"""The outbox publisher: a loop that moves pending outbox events from Postgres into the Redis stream of the worker that handles them."""
 
 import asyncio
 import logging
@@ -9,6 +9,7 @@ from redis.exceptions import RedisError
 
 from app.core.config import get_settings
 from app.core.redis import close_redis, publish_event
+from app.db.enums import OutboxEventType
 from app.db.models import OutboxEvent
 from app.db.session import SessionLocal, engine
 from app.features.outbox.repository import OutboxRepository
@@ -28,12 +29,23 @@ def stream_fields(event: OutboxEvent) -> dict[str, str]:
         }
 
 
-async def publish_batch(stream: str | None = None) -> int:
+def stream_for(event: OutboxEvent) -> str:
 
-    """Send one batch of due pending events to the stream, mark each published or retried, and return how many it took."""
+    """The stream of the worker that handles this event: the document stream for indexing, the memory stream for the rest."""
 
     settings = get_settings()
-    stream = stream or settings.REDIS_MEMORY_STREAM
+
+    if event.event_type == OutboxEventType.document_index_requested:
+        return settings.REDIS_DOCUMENT_STREAM
+
+    return settings.REDIS_MEMORY_STREAM
+
+
+async def publish_batch(stream: str | None = None) -> int:
+
+    """Send one batch of due pending events to their streams, or all to one stream when given, mark each published or retried, and return how many it took."""
+
+    settings = get_settings()
 
     async with SessionLocal() as session:
 
@@ -44,7 +56,7 @@ async def publish_batch(stream: str | None = None) -> int:
         for event in events:
 
             try:
-                await publish_event(stream, stream_fields(event))
+                await publish_event(stream or stream_for(event), stream_fields(event))
 
             except RedisError as exc:
 

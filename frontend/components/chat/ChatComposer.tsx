@@ -206,7 +206,7 @@ export default function ChatComposer({
                 : busy
                 ? 'One moment…'
                 : hero
-                  ? 'Start your request, and let Mosaic handle everything.'
+                  ? 'Start your request, and let FinMate handle everything.'
                   : 'Ask a question or make a request…'
             }
             className={`max-h-[132px] flex-1 resize-none bg-transparent py-1.5 text-[15.5px] leading-[1.55] text-primary outline-none placeholder:text-muted ${

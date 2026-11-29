@@ -14,6 +14,7 @@ The source is the truth: change the `.mmd` file, then copy it here.
 | 7 | [Approval before a risky tool call](#7-approval-before-a-risky-tool-call) | Pause, show a card, and resume on any worker. | [approval-sequence.mmd](approval-sequence.mmd) |
 | 8 | [Memory pipeline](#8-memory-pipeline) | Outbox, Redis stream and the memory worker after a run completes. | [memory-pipeline.mmd](memory-pipeline.mmd) |
 | 9 | [Document import](#9-document-import) | From an uploaded file to checked rows the user approves. | [document-import-flow.mmd](document-import-flow.mmd) |
+| 10 | [Searchable documents](#10-searchable-documents) | Routing a policy or agreement, indexing it, and searching it from chat. | [document-knowledge-flow.mmd](document-knowledge-flow.mmd) |
 
 To export every diagram as a PNG with the same name:
 
@@ -285,4 +286,36 @@ flowchart TD
     Review --> Import[User presses Import,<br/>or approves the card in chat]
     Import --> Write[Each row written through the domain services<br/>and read back]
     Write --> Done[Short note to the chat, undo stays possible]
+```
+
+## 10. Searchable documents
+
+Routing a policy or agreement, indexing it, and searching it from chat.
+
+```mermaid
+flowchart TD
+    U[User attaches a file in chat] --> Up[POST /api/documents<br/>size, type and hash checked]
+    Up --> Dup{Same file<br/>uploaded before?}
+    Dup -- "Yes" --> Old[Return the earlier upload]
+    Dup -- "No" --> Route{Fixed rules, no model:<br/>file kind, words, text shape}
+    Route -- "Spreadsheet or statement" --> Records[Normal import flow<br/>rows for review]
+    Route -- "Not sure, or only pictures" --> Ask[needs_route:<br/>chat asks statement or policy]
+    Ask -- "Statement" --> Records
+    Ask -- "Policy" --> Consent
+    Route -- "Policy or agreement" --> Consent{User allowed<br/>the model?}
+    Consent -- "Not yet" --> Wait[needs_consent:<br/>ask before text goes to the model]
+    Wait -- "Yes" --> Chunk
+    Consent -- "Yes" --> Chunk[API cuts text pages into chunks<br/>by section and clause, tables whole]
+    Chunk --> Outbox[Status indexing, outbox event<br/>in the same commit]
+    Outbox --> Stream[(Redis stream<br/>documents)]
+    Stream --> Worker[Document worker]
+    Worker --> Pictures[Model writes out picture pages]
+    Pictures --> Name[Model names type and issuer,<br/>copies key facts with pages]
+    Name --> Embed[OpenAI embeddings for every chunk]
+    Embed --> Same{Same type and issuer<br/>already saved?}
+    Same -- "Yes" --> Version[Chat asks: replace the older one,<br/>or keep both?]
+    Same -- "No" --> Ready[Status indexed]
+    Version --> Ready
+    Ready --> Search[search_documents in chat:<br/>filters, then meaning and word search,<br/>merged with RRF]
+    Search --> Answer[Answer only from the passages,<br/>with file and page]
 ```

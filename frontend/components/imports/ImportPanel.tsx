@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangle, CalendarDays, CheckCircle2, ChevronDown, Columns3, Eye, Loader2, Lock, RotateCcw, Scale, Upload, X } from 'lucide-react';
+import { AlertTriangle, CalendarDays, CheckCircle2, ChevronDown, Columns3, Eye, Layers, Loader2, Lock, RotateCcw, Scale, Search, Upload, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import MappingStep from '@/components/imports/MappingStep';
@@ -8,7 +8,7 @@ import QuestionStepper, { openQuestions } from '@/components/imports/QuestionSte
 import RowCard from '@/components/imports/RowCard';
 import { documents } from '@/lib/api';
 import { errorField, humanize, loadFields, tableLabel } from '@/lib/imports';
-import type { DocumentView, ImportFields, ImportQuestion, ImportRowView, RowEdit, SheetChoice } from '@/lib/types';
+import type { DocumentRoute, DocumentView, ImportFields, ImportQuestion, ImportRowView, RowEdit, SheetChoice } from '@/lib/types';
 
 /**
  * The review of one upload, beside the chat: what each sheet gave, the open questions one at a
@@ -18,6 +18,8 @@ import type { DocumentView, ImportFields, ImportQuestion, ImportRowView, RowEdit
  * this panel never decides anything itself. It only shows what the backend says and sends what
  * the person picks.
  */
+
+const INDEXING_POLL_MS = 4000;
 
 const NOTE_TONES: Record<string, string> = {
   imported: 'text-secondary',
@@ -70,6 +72,21 @@ export default function ImportPanel({
       live = false;
     };
   }, [documentId]);
+
+  const indexing = document?.status === 'indexing';
+
+  useEffect(() => {
+    if (!indexing) return;
+
+    const timer = window.setInterval(() => {
+      documents
+        .get(documentId)
+        .then((found) => found.status !== 'indexing' && show(found))
+        .catch(() => undefined);
+    }, INDEXING_POLL_MS);
+
+    return () => window.clearInterval(timer);
+  }, [documentId, indexing, show]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -157,7 +174,9 @@ export default function ImportPanel({
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex items-start gap-3 px-5 pt-5 pb-3 sm:px-6">
         <div className="min-w-0">
-          <p className="text-[11.5px] font-medium tracking-wide text-accent uppercase">Review import</p>
+          <p className="text-[11.5px] font-medium tracking-wide text-accent uppercase">
+            {document?.route === 'knowledge' ? 'Saved document' : 'Review import'}
+          </p>
           <h2 className="mt-0.5 truncate text-[20px] font-semibold tracking-[-0.01em] text-primary">
             {document?.original_filename ?? 'Loading…'}
           </h2>
@@ -194,8 +213,43 @@ export default function ImportPanel({
           />
         )}
 
+        {document?.status === 'needs_route' && (
+          <RouteStep
+            reasons={document.routing?.reasons ?? []}
+            busy={busy}
+            onPick={async (route) => {
+              const next = await act(() => documents.chooseRoute(documentId, route));
+
+              if (next) show(next);
+            }}
+          />
+        )}
+
+        {indexing && (
+          <p className="flex items-center gap-2 text-[13px] text-secondary">
+            <Loader2 size={14} className="animate-spin" aria-hidden="true" /> Making this file searchable. This takes a minute or two.
+          </p>
+        )}
+
+        {document?.status === 'replaced' && (
+          <p className="text-[13px] text-secondary">A newer copy replaced this file, so chat no longer searches it.</p>
+        )}
+
+        {document?.status === 'indexed' && (
+          <SavedDocument
+            document={document}
+            busy={busy}
+            onVersion={async (keepBoth) => {
+              const next = await act(() => documents.settleVersion(documentId, keepBoth));
+
+              if (next) show(next);
+            }}
+          />
+        )}
+
         {document?.status === 'needs_consent' && document.pending_pages && (
           <ConsentStep
+            searchable={document.route === 'knowledge'}
             pages={document.pending_pages}
             locked={document.locked}
             busy={busy}
@@ -344,7 +398,7 @@ export default function ImportPanel({
             </button>
           )}
 
-          <p className="ml-auto text-[12px] text-muted">Nothing is saved until you import.</p>
+          {document?.route !== 'knowledge' && <p className="ml-auto text-[12px] text-muted">Nothing is saved until you import.</p>}
         </div>
       </footer>
     </div>
@@ -357,6 +411,8 @@ function Summary({ document, questions }: { document: DocumentView; questions: n
 
   if (document.status === 'imported') parts.push('Imported');
   if (document.status === 'rejected') parts.push('Import undone');
+  if (document.status === 'indexed') parts.push('Ready to ask about in chat');
+  if (document.status === 'indexing') parts.push('Making it searchable');
   if (document.status === 'parsed') parts.push(`${checks.ready ?? 0} ready`);
   if (questions) parts.push(`${questions} to answer`);
   if (checks.with_errors) parts.push(`${checks.with_errors} to fix`);
@@ -453,11 +509,13 @@ function PasswordStep({ message, busy, onSend }: { message: string | null; busy:
  * The whole page goes to the model, so the person is told plainly what that means before saying yes.
  */
 function ConsentStep({
+  searchable,
   pages,
   locked,
   busy,
   onAllow,
 }: {
+  searchable: boolean;
   pages: { count: number; pictures: number };
   locked: boolean;
   busy: boolean;
@@ -470,12 +528,19 @@ function ConsentStep({
     <section aria-label="Let the model read it" className="tile tone-warn px-4 py-3">
       <p className="flex items-center gap-2 text-[13.5px] font-medium text-primary">
         <Eye size={15} className="flex-none text-warning" aria-hidden="true" />
-        {pages.count} page{pages.count === 1 ? '' : 's'} can only be read by the model
+        {searchable ? `Send ${pages.count} page${pages.count === 1 ? '' : 's'} to the model?` : `${pages.count} page${pages.count === 1 ? '' : 's'} can only be read by the model`}
       </p>
-      <p className="mt-1 text-[12.5px] leading-[1.5] text-secondary">
-        This file has {kind}, so code cannot read them. If you say yes, the whole page is sent to the model, including any name, PAN or
-        account numbers on it. Every value it reads is marked so you can check it before importing.
-      </p>
+      {searchable ? (
+        <p className="mt-1 text-[12.5px] leading-[1.5] text-secondary">
+          This looks like a policy or agreement. To let you ask about it in chat, its whole text is sent to the model, including any
+          name, PAN or account numbers in it. Nothing is added to your records.
+        </p>
+      ) : (
+        <p className="mt-1 text-[12.5px] leading-[1.5] text-secondary">
+          This file has {kind}, so code cannot read them. If you say yes, the whole page is sent to the model, including any name, PAN or
+          account numbers on it. Every value it reads is marked so you can check it before importing.
+        </p>
+      )}
 
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         {locked && (
@@ -614,5 +679,90 @@ function TotalsCard({ document, busy, onAccept }: { document: DocumentView; busy
         </>
       )}
     </section>
+  );
+}
+
+/** The two answers for a file the fixed rules could not place, with the reason they gave. */
+function RouteStep({ reasons, busy, onPick }: { reasons: string[]; busy: boolean; onPick: (route: DocumentRoute) => void }) {
+  return (
+    <section aria-label="What is this file" className="tile tone-warn px-4 py-3">
+      <p className="flex items-center gap-2 text-[13.5px] font-medium text-primary">
+        <AlertTriangle size={15} className="flex-none text-warning" aria-hidden="true" />
+        Is this a statement or a policy?
+      </p>
+      <p className="mt-1 text-[12.5px] leading-[1.5] text-secondary">{reasons[0] ?? 'The file does not clearly match either kind.'}</p>
+
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <button type="button" disabled={busy} onClick={() => onPick('records')} className="chip-button h-8 gap-1.5 px-3 text-[12.5px]">
+          <Upload size={13} aria-hidden="true" />
+          Statement, import rows
+        </button>
+        <button type="button" disabled={busy} onClick={() => onPick('knowledge')} className="chip-button h-8 gap-1.5 px-3 text-[12.5px]">
+          <Search size={13} aria-hidden="true" />
+          Policy, keep to ask about
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** A searchable policy or agreement: what it is, its key facts with pages, and the replace-or-keep question for an older copy. */
+function SavedDocument({ document, busy, onVersion }: { document: DocumentView; busy: boolean; onVersion: (keepBoth: boolean) => void }) {
+  const older = document.version_question?.older ?? [];
+
+  return (
+    <div className="space-y-4">
+      <section aria-label="Document" className="tile px-4 py-3">
+        <p className="flex items-center gap-2 text-[13.5px] font-medium text-primary">
+          <Layers size={15} className="flex-none text-accent" aria-hidden="true" />
+          {document.title ?? document.original_filename}
+        </p>
+        <p className="mt-1 text-[12.5px] text-secondary">
+          {[document.document_type ? humanize(document.document_type) : null, document.issuer, `${document.chunk_count} searchable parts`]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+        {document.notes.map((note) => (
+          <p key={note} className="mt-1.5 text-[12px] text-warning">
+            {note}
+          </p>
+        ))}
+      </section>
+
+      {older.length > 0 && (
+        <section aria-label="Older copy" className="tile tone-warn px-4 py-3">
+          <p className="text-[13.5px] font-medium text-primary">This looks like a newer copy of {older.map((item) => item.file).join(', ')}</p>
+          <p className="mt-1 text-[12.5px] text-secondary">Replace the older one, or keep both? With both, chat searches the newest unless you ask.</p>
+
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <button type="button" disabled={busy} onClick={() => onVersion(false)} className="chip-button h-8 px-3 text-[12.5px]">
+              Replace the older one
+            </button>
+            <button type="button" disabled={busy} onClick={() => onVersion(true)} className="chip-button h-8 px-3 text-[12.5px]">
+              Keep both
+            </button>
+          </div>
+        </section>
+      )}
+
+      {document.facts.length > 0 && (
+        <section aria-label="Key facts">
+          <h3 className="mb-1.5 text-[12px] font-medium tracking-wide text-muted uppercase">Key facts</h3>
+          <dl className="tile divide-y divide-[var(--pane-border)]">
+            {document.facts.map((fact) => (
+              <div key={`${fact.name}-${fact.page ?? ''}-${fact.value}`} className="flex items-baseline gap-3 px-4 py-2 text-[13px]">
+                <dt className="min-w-0 flex-1 text-secondary">{fact.label}</dt>
+                <dd className="text-right text-primary">
+                  {fact.value}
+                  {fact.page !== null && <span className="ml-2 text-[11.5px] text-muted">page {fact.page}</span>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      <p className="text-[12.5px] text-secondary">Ask about this file in chat, such as its charges, exclusions or claim steps.</p>
+    </div>
   );
 }

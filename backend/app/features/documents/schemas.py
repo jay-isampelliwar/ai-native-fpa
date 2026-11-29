@@ -5,7 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from app.db.enums import DocumentStatus, ImportRowAction, ImportRowStatus
+from app.db.enums import DocumentRoute, DocumentStatus, ImportRowAction, ImportRowStatus
 
 
 class ImportRowOut(BaseModel):
@@ -45,6 +45,15 @@ class DocumentOut(BaseModel):
     totals: list[dict[str, Any]] = Field(default_factory=list)
     totals_blocked: bool = False
     rows: list[ImportRowOut] = Field(default_factory=list)
+    route: DocumentRoute | None = None
+    routing: dict[str, Any] | None = None
+    document_type: str | None = None
+    issuer: str | None = None
+    title: str | None = None
+    chunk_count: int = 0
+    facts: list[dict[str, Any]] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+    version_question: dict[str, Any] | None = None
     created_at: datetime
 
 
@@ -57,6 +66,8 @@ class DocumentListItem(BaseModel):
     family: str | None
     status: DocumentStatus
     row_count: int
+    route: DocumentRoute | None = None
+    document_type: str | None = None
     created_at: datetime
 
 
@@ -140,3 +151,17 @@ class AllowModel(BaseModel):
     """The user's OK to let the model read the pages, with the PDF's password again when the file is locked."""
 
     password: str | None = Field(default=None, max_length=200)
+
+
+class RouteChoice(BaseModel):
+
+    """The user's answer for a file the rules could not place: records to import, or a policy or agreement to keep for search."""
+
+    route: DocumentRoute
+
+
+class VersionChoice(BaseModel):
+
+    """The user's answer when a searchable document looks like a newer copy: keep both, or replace the older one."""
+
+    keep_both: bool

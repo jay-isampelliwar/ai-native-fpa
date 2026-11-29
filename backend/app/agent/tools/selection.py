@@ -29,7 +29,9 @@ OVERVIEW_TOOLS = (
     "get_upcoming_events",
     )
 
-IMPORT_TOOLS = ("get_import_preview", "answer_import_question", "approve_import")
+IMPORT_TOOLS = ("get_import_preview", "answer_import_question", "approve_import", "set_document_kind", "answer_document_version")
+
+DOCUMENT_TOOLS = ("list_saved_documents", "search_documents")
 
 ADD_TOOLS = (
     "add_family_member",
@@ -56,13 +58,13 @@ ADD_TOOLS = (
     )
 
 TOOLS_BY_INTENT: dict[str, tuple[str, ...]] = {
-    VIEW_DATA: ("get_portfolio_exposure", "web_search", "get_import_preview", *OVERVIEW_TOOLS),
+    VIEW_DATA: ("get_portfolio_exposure", "web_search", "get_import_preview", *DOCUMENT_TOOLS, *OVERVIEW_TOOLS),
     ADD_DATA: ADD_TOOLS,
     CHANGE_DATA: ("update_record", "update_profile", "set_tax_profile", "set_planning_rate", "link_asset_to_goal", "open_form"),
-    DELETE_DATA: ("delete_record", "get_import_preview", "undo_import"),
+    DELETE_DATA: ("delete_record", "get_import_preview", "undo_import", "answer_document_version"),
     GOAL_CHECK: ("check_goal_progress", "link_asset_to_goal", "add_goal", "set_planning_rate", "open_form"),
     MISSING_DATA: ("mark_section_status",),
-    SIMULATION: ("check_goal_progress", "set_planning_rate", *OVERVIEW_TOOLS),
+    SIMULATION: ("check_goal_progress", "set_planning_rate", *DOCUMENT_TOOLS, *OVERVIEW_TOOLS),
     MARKET_INFO: (
         "search_stocks_and_funds",
         "get_fund_details",

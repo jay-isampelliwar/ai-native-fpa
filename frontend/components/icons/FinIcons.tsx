@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 
 /**
- * Mosaic's own icons, drawn for what this app does: records, approvals, goals, statements.
+ * FinMate's own icons, drawn for what this app does: records, approvals, goals, statements.
  *
  * Every icon is duotone on a 24px grid: a 1.75px line in the current text colour, and one part
  * filled with the same colour at low strength (`fi-fill`). Each has one detail (`fi-move`) that

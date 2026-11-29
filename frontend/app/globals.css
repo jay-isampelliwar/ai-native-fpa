@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /* ============================================================================
-   MOSAIC — a calm financial cockpit.
+   FINMATE — a calm financial cockpit.
 
    Every colour is a semantic variable, so a component never names a hue. The two
    themes then differ only in what the variables resolve to, and a card written
@@ -384,7 +384,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 }
 
 /* ── Icons ──────────────────────────────────────────────────────────────────
-   Mosaic's own duotone icons (components/icons/FinIcons.tsx). One part is a soft
+   FinMate's own duotone icons (components/icons/FinIcons.tsx). One part is a soft
    fill; one detail shifts when the control around the icon is hovered or focused.
    Nothing loops. Reduced motion makes the shift instant via the rule at the end. */
 

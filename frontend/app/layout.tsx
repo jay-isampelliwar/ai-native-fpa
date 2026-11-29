@@ -9,7 +9,7 @@ import './globals.css';
  * Segoe UI on Windows and Roboto on Android. It is set as `--font-chat` in globals.css.
  */
 
-const title = 'Mosaic — your AI financial planner';
+const title = 'FinMate — your AI financial planner';
 const description =
   'A conversational financial planner. Ask about your money and watch the picture update.';
 
@@ -38,8 +38,8 @@ export async function generateMetadata(): Promise<Metadata> {
       title,
       description,
       type: 'website',
-      siteName: 'Mosaic',
-      images: [{ url: socialImage, width: 1731, height: 909, alt: 'Mosaic financial overview' }],
+      siteName: 'FinMate',
+      images: [{ url: socialImage, width: 1731, height: 909, alt: 'FinMate financial overview' }],
     },
     twitter: { card: 'summary_large_image', title, description, images: [socialImage] },
   };

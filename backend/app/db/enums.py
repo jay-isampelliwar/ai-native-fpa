@@ -318,12 +318,13 @@ class ApprovalStatus(StrEnum):
 
 class OutboxEventType(StrEnum):
 
-    """Which deferred job an outbox event asks the memory worker to do."""
+    """Which deferred job an outbox event asks a worker to do."""
 
     memory_extract_requested = "memory.extract.requested"
     memory_summary_requested = "memory.summary.requested"
     memory_embed_requested = "memory.embed.requested"
     memory_cleanup_requested = "memory.cleanup.requested"
+    document_index_requested = "document.index.requested"
 
 
 class MemoryStatus(StrEnum):
@@ -500,16 +501,28 @@ class HoldingAssetType(StrEnum):
 
 class DocumentStatus(StrEnum):
 
-    """Where one uploaded file is between uploaded, waiting for a confirmed mapping, parsed, and written or rejected."""
+    """Where one uploaded file is: waiting for the user, parsed, written or rejected, or searchable for a policy or agreement."""
 
     uploaded = "uploaded"
+    needs_route = "needs_route"
     needs_mapping = "needs_mapping"
     needs_password = "needs_password"
     needs_consent = "needs_consent"
     parsed = "parsed"
     imported = "imported"
     rejected = "rejected"
+    indexing = "indexing"
+    indexed = "indexed"
+    replaced = "replaced"
     failed = "failed"
+
+
+class DocumentRoute(StrEnum):
+
+    """Which flow one upload takes: rows for the record tables, or text kept for search, like a policy or loan agreement."""
+
+    records = "records"
+    knowledge = "knowledge"
 
 
 class ImportRowAction(StrEnum):
