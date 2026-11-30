@@ -212,7 +212,6 @@ export default function ChatWorkspace({
 
   const session = useSession();
   const firstName = session.status === 'signed-in' ? firstNameOf(session.user.name) : '';
-  const demo = session.status === 'signed-in' && session.user.is_demo;
 
   const scroller = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -652,7 +651,7 @@ export default function ChatWorkspace({
                 transition={{ duration: 0.4, delay: 0.22, ease: EASE }}
                 className="mt-6 w-full max-w-[768px]"
               >
-                <SuggestedPrompts onPick={send} demo={demo} />
+                <SuggestedPrompts onPick={send} />
               </motion.div>
             </div>
           ) : loading ? (
