@@ -1,6 +1,6 @@
 'use client';
 
-import { Loader2, Mic, Paperclip, Plus, Sparkles, Square, X } from 'lucide-react';
+import { Loader2, Mic, Paperclip, Sparkles, Square, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -45,8 +45,6 @@ import { useVoiceInput } from '@/lib/useVoiceInput';
  * text already there. The box is read-only while recording, so typing cannot fight the live
  * words, and Send waits until the final words are in. Nothing is sent by itself: the person
  * reads the text and sends it.
- *
- * Plus is drawn but does nothing yet.
  */
 
 /** Put spoken words after what was already typed, with one space between them. */
@@ -216,12 +214,6 @@ export default function ChatComposer({
         </div>
 
         <div className="mt-2 flex items-center gap-1">
-          {!hero && (
-            <button type="button" aria-label="More actions" title="More actions" className="icon-boxed h-8 w-8">
-              <Plus size={16} aria-hidden="true" />
-            </button>
-          )}
-
           <button
             type="button"
             onClick={() => picker.current?.click()}

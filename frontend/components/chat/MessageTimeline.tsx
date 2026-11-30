@@ -1,12 +1,13 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, Check, ChevronRight, Copy, Download, Paperclip, PenLine, RefreshCw, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { AlertTriangle, Check, ChevronRight, Copy, Paperclip, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 
 import { splitCards, withoutCards } from '@/lib/cards';
 import { clockTime } from '@/lib/format';
 import { FORMS } from '@/lib/forms';
+import { toPlainText } from '@/lib/plainText';
 import type {
   ApprovalDecision,
   ApprovalEdits,
@@ -47,9 +48,8 @@ import Reply from '@/components/chat/Reply';
  * wide screen a line of text that runs the full width is hard to read, and the
  * empty space on both sides keeps the eye on the conversation.
  *
- * Each finished answer gets a row of round buttons, as in the reference. Copy and
- * Regenerate work. Like, Dislike, Edit and Download are drawn but do nothing yet —
- * the backend has no feedback table and no export route for them to call.
+ * Each finished answer gets one Copy button, which copies the reply as plain text, the way it
+ * reads on screen, without the markdown marks.
  *
  * While a reply is written, the thinking pill under the chat shows the running tool's orb and label.
  * Once it is done, a quiet "Worked for 6s · 3 steps" line sits above the answer and opens to the
@@ -263,7 +263,7 @@ function PlannerTurn({
           ))}
 
         {!streaming && turn.text && (
-          <ReplyActions text={withoutCards(turn.text)} busy={busy} onRegenerate={onRegenerate} />
+          <ReplyActions text={withoutCards(turn.text)} />
         )}
 
         <time className="tabular mt-1 block text-[12px] text-muted">
@@ -392,20 +392,12 @@ function FormButton({
 }
 
 /** The round buttons under a finished answer. */
-function ReplyActions({
-  text,
-  busy,
-  onRegenerate,
-}: {
-  text: string;
-  busy: boolean;
-  onRegenerate: () => void;
-}) {
+function ReplyActions({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(toPlainText(text));
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -433,21 +425,6 @@ function ReplyActions({
             {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
           </motion.span>
         </AnimatePresence>
-      </ActionButton>
-      <ActionButton label="Good response">
-        <ThumbsUp size={13} aria-hidden="true" />
-      </ActionButton>
-      <ActionButton label="Bad response">
-        <ThumbsDown size={13} aria-hidden="true" />
-      </ActionButton>
-      <ActionButton label="Edit">
-        <PenLine size={13} aria-hidden="true" />
-      </ActionButton>
-      <ActionButton label="Download">
-        <Download size={13} aria-hidden="true" />
-      </ActionButton>
-      <ActionButton label="Regenerate" onClick={onRegenerate} disabled={busy}>
-        <RefreshCw size={13} aria-hidden="true" />
       </ActionButton>
     </motion.div>
   );

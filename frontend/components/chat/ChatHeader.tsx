@@ -1,6 +1,6 @@
 'use client';
 
-import { EllipsisVertical, History, Moon, Sun } from 'lucide-react';
+import { History, Moon, Sun } from 'lucide-react';
 
 import { useTheme } from '@/lib/theme';
 import Orb from '@/components/ui/Orb';
@@ -16,8 +16,8 @@ import UserMenu from '@/components/ui/UserMenu';
  * Each side is a button that names the theme it turns on.
  *
  * History opens the chat list as a drawer on small screens. On wide screens the list
- * is always beside the chat, so the button is hidden there. The more menu is drawn
- * but does nothing yet. The avatar at the end opens the account menu with sign out.
+ * is always beside the chat, so the button is hidden there. The avatar at the end opens the
+ * account menu with sign out.
  */
 export default function ChatHeader({
   started,
@@ -57,10 +57,6 @@ export default function ChatHeader({
           className="icon-pill h-8 w-8 lg:hidden"
         >
           <History size={15} aria-hidden="true" />
-        </button>
-
-        <button type="button" aria-label="More options" title="More options" className="icon-pill h-8 w-8">
-          <EllipsisVertical size={15} aria-hidden="true" />
         </button>
 
         <UserMenu />
