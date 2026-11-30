@@ -1,4 +1,6 @@
-"""Tests that the shared Redis client reaches the real Redis named in REDIS_URL, and that old idle consumers are pruned."""
+"""Tests that the shared Redis client reaches the real Redis named in REDIS_URL, reconnects after the server drops it, and prunes old idle consumers."""
+
+from redis.asyncio import Redis
 
 from app.core.config import get_settings
 from app.core.redis import close_redis, ensure_group, get_redis, process_name, prune_consumers
@@ -68,3 +70,29 @@ async def test_prune_deletes_only_idle_consumers_without_work(redis_stream: str)
 
     assert pruned == ["empty"]
     assert names == {"busy", "me"}
+
+
+async def test_command_survives_connection_closed_by_server() -> None:
+
+    """A command on a pooled connection that the server already closed reconnects and succeeds, as after Upstash drops an idle one."""
+
+    try:
+        await get_redis().set("stale-connection-test", "1")
+
+        client_ids = [client["id"] for client in await get_redis().client_list()]
+
+        killer = Redis.from_url(get_settings().REDIS_URL)
+
+        try:
+            for client_id in client_ids:
+                await killer.client_kill_filter(_id=client_id)
+
+        finally:
+            await killer.aclose()
+
+        assert await get_redis().xadd("stale-connection-test:stream", {"n": "1"})
+        assert await get_redis().get("stale-connection-test") == "1"
+
+    finally:
+        await get_redis().delete("stale-connection-test", "stale-connection-test:stream")
+        await close_redis()

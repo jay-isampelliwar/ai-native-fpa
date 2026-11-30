@@ -5,7 +5,9 @@ import socket
 from functools import lru_cache
 
 from redis.asyncio import Redis
-from redis.exceptions import ResponseError
+from redis.asyncio.retry import Retry
+from redis.backoff import ExponentialBackoff
+from redis.exceptions import ConnectionError, ResponseError, TimeoutError
 
 from app.core.config import get_settings
 
@@ -13,6 +15,10 @@ from app.core.config import get_settings
 StreamEntry = tuple[str, dict[str, str]]
 
 SOCKET_TIMEOUT_MARGIN_SECONDS = 25
+
+HEALTH_CHECK_INTERVAL_SECONDS = 30
+
+RETRY_ATTEMPTS = 3
 
 
 def process_name() -> str:
@@ -25,7 +31,7 @@ def process_name() -> str:
 @lru_cache
 def get_redis() -> Redis:
 
-    """Build the Redis client once from REDIS_URL and reuse it, with a read timeout longer than any XREADGROUP block."""
+    """Build the Redis client once from REDIS_URL, pinging idle connections and reconnecting on a dropped one before giving up."""
 
     settings = get_settings()
 
@@ -33,6 +39,10 @@ def get_redis() -> Redis:
         settings.REDIS_URL,
         decode_responses=True,
         socket_timeout=settings.REDIS_BLOCK_MS / 1000 + SOCKET_TIMEOUT_MARGIN_SECONDS,
+        socket_keepalive=True,
+        health_check_interval=HEALTH_CHECK_INTERVAL_SECONDS,
+        retry=Retry(ExponentialBackoff(cap=2, base=0.1), RETRY_ATTEMPTS),
+        retry_on_error=[ConnectionError, TimeoutError],
         )
 
 
