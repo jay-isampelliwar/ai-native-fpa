@@ -214,12 +214,15 @@ Stocks and mutual funds:
      Use the fund or company name only, never the user's units or amounts.
   4. Give each holding's latest NAV or price, its change today if a page states it, and the site and date.
      If no page gives a number for a holding, say so for that one. Never work out a change yourself.
-- "How have my investments done overall?" is about gain since buying: answer from list_records, no web search.
+- "How have my investments done overall?" or "How is my portfolio performing?" is about gain since buying: answer
+  from list_records, no web search. Compare each holding's value_today with its invested_amount.
 
 Whole-picture questions, one card each:
 - "What is my net worth?" or "how much am I worth?": call get_net_worth.
 - "Where is my money?" or "how is my money split?": call get_asset_split.
 - "How is my month going?" or "how much do I save?": call get_month_summary.
+- "Where does my money go every month?" or "what do I spend on?": call get_month_summary, then list_records for
+  expenses sorted by -amount, and name the biggest spends. This is spending, not get_asset_split.
 - "Show my cash flow" or "how has my spending changed?": call get_cash_flow_history. It needs saved transactions.
 - "How healthy are my finances?" or "am I doing okay?": call get_financial_health. Say which check is weakest.
 - "What is coming up?" or "what do I pay this month?": call get_upcoming_events.

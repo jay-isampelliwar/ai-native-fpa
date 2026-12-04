@@ -171,7 +171,7 @@ LOANS = [
         "interest_rate": Decimal("8"),
         "emi": Decimal("7525"),
         "start_date": date(2020, 1, 28),
-        "end_date": date(2027, 1, 28),
+        "end_date": date(2027, 5, 28),
         }),
     ]
 
@@ -184,7 +184,7 @@ INSURANCE = [
         "premium": Decimal("16672"),
         "premium_frequency": PaymentFrequency.yearly,
         "start_date": date(2026, 4, 1),
-        "renewal_date": date(2029, 4, 1),
+        "renewal_date": date(2027, 4, 1),
         },
     ]
 
@@ -234,14 +234,6 @@ ALLOCATIONS = [
     SampleAllocation("retirement", GoalAssetTable.retirement_accounts, "ppf_uco", FULL),
     SampleAllocation("retirement", GoalAssetTable.retirement_accounts, "epf", FULL),
     SampleAllocation("lifestyle", GoalAssetTable.bank_accounts, "savings", FULL),
-    SampleAllocation("lifestyle", GoalAssetTable.holdings, "kotak_multi_cap", FULL),
-    SampleAllocation("lifestyle", GoalAssetTable.holdings, "nippon_multi_cap", FULL),
-    SampleAllocation("lifestyle", GoalAssetTable.holdings, "quant_elss", FULL),
-    SampleAllocation("lifestyle", GoalAssetTable.holdings, "itc", FULL),
-    SampleAllocation("lifestyle", GoalAssetTable.holdings, "tata_motors", FULL),
-    SampleAllocation("lifestyle", GoalAssetTable.holdings, "infosys", FULL),
-    SampleAllocation("lifestyle", GoalAssetTable.holdings, "reliance", FULL),
-    SampleAllocation("lifestyle", GoalAssetTable.holdings, "power_mech", FULL),
     ]
 
 ASSUMPTIONS = {
@@ -258,6 +250,7 @@ ASSUMPTIONS = {
 
 PROVIDED = CoverageStatus.provided
 NONE = CoverageStatus.none
+DECLINED = CoverageStatus.declined
 
 COVERAGE = {
     "profile": PROVIDED,
@@ -273,4 +266,5 @@ COVERAGE = {
     "credit_cards": NONE,
     "insurance": PROVIDED,
     "goals": PROVIDED,
+    "tax_profile": DECLINED,
     }

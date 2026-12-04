@@ -44,7 +44,7 @@ FALLBACK_INTENTS = [GENERAL_QUESTION]
 RULES = (
     (DELETE_DATA, re.compile(r"\b(delete|remove)\b")),
     (CHANGE_DATA, re.compile(r"\b(update|change|edit)\b")),
-    (VIEW_DATA, re.compile(r"\b(show|list)\b( me)? my\b|\bnet worth\b|\bwhere is my money\b|\bcoming up\b|\bhow (is|was) my month\b|\bfinancial health\b")),
+    (VIEW_DATA, re.compile(r"\b(show|list)\b( me)? my\b|\bnet worth\b|\bwhere is my money\b|\bwhere does my money go\b|\bhow is my portfolio\b|\bcoming up\b|\bhow (is|was) my month\b|\bfinancial health\b")),
     (GOAL_CHECK, re.compile(r"\b(goal progress|on track)\b")),
     (MISSING_DATA, re.compile(r"\bwhat( else)? do you need\b|\bwhat('s| is) missing\b")),
     (SIMULATION, re.compile(r"\bwhat (happens )?if\b|\bcalculate\b")),

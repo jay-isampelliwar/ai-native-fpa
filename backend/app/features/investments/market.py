@@ -25,6 +25,7 @@ MIN_COMPARE = 2
 MAX_COMPARE = 4
 OTHER_SECTOR = "other"
 NOT_BROKEN_DOWN = "not_broken_down"
+DESCRIBED_FIELDS = ("name", "isin", "symbol", "latest_price", "price_date", "latest_nav", "nav_date", "value_today")
 HUNDRED = Decimal(100)
 
 

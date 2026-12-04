@@ -10,7 +10,7 @@ from starlette.requests import Request
 
 from app.core.config import get_settings
 from app.core.redis import get_redis
-from app.db.enums import CoverageStatus
+from app.db.enums import CoverageStatus, GoalAssetTable
 from app.db.models import (
     Assumption,
     BankAccount,
@@ -28,6 +28,7 @@ from app.db.models import (
     User,
     )
 from app.db.session import SessionLocal
+from app.features.coverage.service import SECTIONS
 from app.features.demo import cleanup, limits, sample, service
 from app.features.demo.exceptions import DemoMessagesUsedUp
 from app.features.demo.service import DemoService
@@ -106,16 +107,38 @@ async def test_start_copies_the_sample(demo_user_id: int) -> None:
 
 async def test_allocations_point_at_the_users_own_rows(demo_user_id: int) -> None:
 
-    """Every goal allocation is for one of this user's goals, and allocations to skipped holdings are left out."""
+    """Every sample allocation is saved, each for one of this user's goals."""
 
     async with SessionLocal() as session:
 
         goal_ids = set(await session.scalars(select(Goal.id).where(Goal.user_id == demo_user_id)))
         allocations = list(await session.scalars(select(GoalAllocation).where(GoalAllocation.user_id == demo_user_id)))
 
-    assert allocations
+    assert len(allocations) == len(sample.ALLOCATIONS)
     assert {allocation.goal_id for allocation in allocations} <= goal_ids
-    assert len(allocations) <= len(sample.ALLOCATIONS)
+
+
+def test_sample_never_links_a_holding_to_a_goal() -> None:
+
+    """Goal progress does not count stocks and funds, and the app refuses such links, so the sample has none."""
+
+    assert all(allocation.asset_table != GoalAssetTable.holdings for allocation in sample.ALLOCATIONS)
+
+
+def test_every_section_has_a_status() -> None:
+
+    """The sample sets every coverage section, so the planner never asks the visitor for one, such as tax details."""
+
+    assert set(sample.COVERAGE) == set(SECTIONS)
+    assert CoverageStatus.pending not in sample.COVERAGE.values()
+
+
+def test_holdings_stay_pending_when_none_could_be_saved() -> None:
+
+    """With no stock or fund found in the market data, coverage does not claim holdings were given."""
+
+    assert service.coverage_for({})["holdings"] == CoverageStatus.pending
+    assert service.coverage_for({"itc": Holding()})["holdings"] == CoverageStatus.provided
 
 
 async def test_demo_user_is_stopped_at_the_message_cap(demo_user_id: int, monkeypatch: pytest.MonkeyPatch) -> None:

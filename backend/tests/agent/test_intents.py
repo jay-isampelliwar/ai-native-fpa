@@ -99,6 +99,8 @@ def use_model(
     [
         ("Delete my HDFC home loan", [DELETE_DATA]),
         ("Show me my goals", [VIEW_DATA]),
+        ("How is my portfolio performing?", [VIEW_DATA]),
+        ("Where does my money go every month?", [VIEW_DATA]),
         ("Am I on track for retirement?", [GOAL_CHECK]),
         ("What if I spend ₹5,000 more each month?", [SIMULATION]),
         ("What if I remove the car loan?", [DELETE_DATA, SIMULATION]),

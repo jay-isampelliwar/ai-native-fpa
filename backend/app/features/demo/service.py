@@ -8,7 +8,7 @@ from uuid import uuid4
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.enums import GoalAssetTable, HoldingAssetType, MessageRole
+from app.db.enums import CoverageStatus, GoalAssetTable, HoldingAssetType, MessageRole
 from app.db.models import (
     Assumption,
     BankAccount,
@@ -45,6 +45,16 @@ def to_paise(amount: Decimal) -> Decimal:
     """Round an amount to whole paise."""
 
     return amount.quantize(PAISE, rounding=ROUND_HALF_UP)
+
+
+def coverage_for(holdings: dict[str, Holding]) -> dict[str, CoverageStatus]:
+
+    """The sample's section statuses, with holdings left pending when none could be saved, so the app never claims stocks it does not have."""
+
+    if holdings:
+        return sample.COVERAGE
+
+    return {**sample.COVERAGE, "holdings": CoverageStatus.pending}
 
 
 class DemoService:
@@ -118,7 +128,6 @@ class DemoService:
         assets = {
             GoalAssetTable.bank_accounts: banks,
             GoalAssetTable.retirement_accounts: retirement,
-            GoalAssetTable.holdings: holdings,
             }
 
         self.session.add_all(
@@ -130,12 +139,11 @@ class DemoService:
                 allocation_pct=allocation.allocation_pct,
                 )
             for allocation in sample.ALLOCATIONS
-            if allocation.asset in assets[allocation.asset_table]
             )
 
         self.session.add_all(Assumption(user_id=user_id, key=key, value=value) for key, value in sample.ASSUMPTIONS.items())
 
-        await CoverageRepository(self.session).set_statuses(user_id, sample.COVERAGE)
+        await CoverageRepository(self.session).set_statuses(user_id, coverage_for(holdings))
 
     async def build_holdings(
         self,
@@ -162,7 +170,7 @@ class DemoService:
 
             if instrument is None:
 
-                log.warning("demo sample %s skipped: ISIN %s is not in the master table", item.key, item.isin)
+                log.error("demo sample %s skipped: ISIN %s is not in the master table, load market data", item.key, item.isin)
 
                 continue
 
