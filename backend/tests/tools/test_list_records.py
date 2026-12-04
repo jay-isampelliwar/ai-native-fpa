@@ -11,11 +11,12 @@ from langgraph.prebuilt import ToolNode
 
 from app.agent.context import PlannerContext
 from app.agent.state import PlannerState
-from app.agent.tools.records import list_records
+from app.agent.tools.records import list_records, shown_fields
 from app.agent.tools.wrapper import finish_tool_call
 from app.db.enums import ExpenseCategory
 from app.db.models import Expense
 from app.db.session import SessionLocal
+from app.features.records.kinds import RecordKind
 from tests.support import create_user, delete_user_data
 
 
@@ -128,19 +129,53 @@ async def test_chosen_fields_keep_the_answer_small(user_id: int) -> None:
     assert list(message.artifact["data"]["items"][0]) == ["id", "amount"]
 
 
-async def test_unknown_field_is_a_validation_error(user_id: int) -> None:
+async def test_unknown_filter_or_sort_is_a_validation_error(user_id: int) -> None:
 
-    """A filter, sort or field the item does not have is refused, naming the fields that can be used."""
+    """A filter or sort the item does not have is refused, naming the fields that can be used."""
 
     bad_filter = await listed(user_id, filters={"user_id": 1})
     bad_sort = await listed(user_id, sort="-salary")
-    bad_fields = await listed(user_id, fields=["password"])
     bad_value = await listed(user_id, filters={"amount": "a lot"})
 
-    for message in (bad_filter, bad_sort, bad_fields, bad_value):
+    for message in (bad_filter, bad_sort, bad_value):
         assert message.artifact["status"] == "validation_error"
 
     assert "Fields you can use" in bad_filter.artifact["message"]
+
+
+async def test_unknown_field_is_left_out_not_refused(user_id: int) -> None:
+
+    """A read with a field the item does not have still answers, with the known fields and a note naming the rest."""
+
+    some_known = await listed(user_id, fields=["amount", "password"], page_size=1)
+    none_known = await listed(user_id, fields=["password"], page_size=1)
+
+    assert some_known.artifact["status"] == "success"
+    assert list(some_known.artifact["data"]["items"][0]) == ["id", "amount"]
+    assert "Left out password" in some_known.artifact["message"]
+
+    assert none_known.artifact["status"] == "success"
+    assert "amount" in none_known.artifact["data"]["items"][0]
+
+
+def test_holdings_can_show_their_stock_or_fund_details() -> None:
+
+    """Holdings accept the name, ISIN and price fields the list adds, which are not table columns."""
+
+    fields, unknown = shown_fields(RecordKind.holdings, ["name", "isin", "nav_date", "value_today", "units", "gain"])
+
+    assert fields == ["name", "isin", "nav_date", "value_today", "units"]
+    assert unknown == ["gain"]
+
+
+def test_other_kinds_do_not_take_holding_details() -> None:
+
+    """Only holdings get the stock and fund details, so a loan asked for its name is told it has none."""
+
+    fields, unknown = shown_fields(RecordKind.loans, ["lender", "name"])
+
+    assert fields == ["lender"]
+    assert unknown == ["name"]
 
 
 async def test_page_size_is_kept_within_bounds(user_id: int) -> None:

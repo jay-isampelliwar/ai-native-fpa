@@ -19,10 +19,10 @@ from app.db.models import DataCoverage
 from app.db.models.base import UserOwnedMixin
 from app.features.coverage.schemas import CoverageChoice
 from app.features.coverage.service import SECTIONS, CoverageService
-from app.features.investments.market import MarketService
+from app.features.investments.market import DESCRIBED_FIELDS, MarketService
 from app.features.records.exceptions import RecordError
 from app.features.records.kinds import KINDS, RecordKind
-from app.features.records.record_service import SYSTEM_COLUMNS, RecordService, check_fields
+from app.features.records.record_service import SYSTEM_COLUMNS, RecordService, editable_fields
 
 
 def record_fields(record: UserOwnedMixin) -> dict[str, Any]:
@@ -104,6 +104,27 @@ def chosen_fields(
     return {name: value for name, value in item.items() if name == "id" or name in fields}
 
 
+def shown_fields(
+    kind: RecordKind,
+    fields: list[str] | None,
+    ) -> tuple[list[str] | None, list[str]]:
+
+    """Split the asked-for fields into the ones this kind can show and the ones it cannot; every field when none can be shown."""
+
+    if not fields:
+        return None, []
+
+    allowed = set(editable_fields(kind))
+
+    if kind == RecordKind.holdings:
+        allowed.update(DESCRIBED_FIELDS)
+
+    known = [name for name in fields if name in allowed]
+    unknown = [name for name in fields if name not in allowed]
+
+    return known or None, unknown
+
+
 def page_message(
     kind: RecordKind,
     shown: int,
@@ -137,16 +158,16 @@ async def list_records(
         ] = None,
     fields: Annotated[
         list[str] | None,
-        "Only these fields of each item, to keep the answer short. The id always comes back.",
+        "Only these fields of each item, to keep the answer short. The id always comes back. "
+        "Holdings can also show name, isin, symbol, latest_price, price_date, latest_nav, nav_date and value_today.",
         ] = None,
     ) -> ToolMessage:
 
     """Read the user's saved items of one kind, each with its id, a page at a time. Read-only. Use it to answer any question about the user's own money, and to find an item's id before changing or removing it."""
 
-    try:
+    fields, unknown = shown_fields(kind, fields)
 
-        if fields:
-            check_fields(kind, fields, "show")
+    try:
 
         async with tool_session(runtime.context) as session:
             page = await RecordService(session).list_page(runtime.context.user_id, kind, page_size, cursor, filters, sort)
@@ -164,6 +185,9 @@ async def list_records(
     data = {"kind": kind.value, "items": items, "total": page.total, "next_cursor": page.next_cursor}
 
     message = page_message(kind, len(items), page.total, bool(filters))
+
+    if unknown:
+        message += f" Left out {', '.join(unknown)}: these items have no such field."
 
     block = records_block(kind, list(page.items), named, page.total)
 
