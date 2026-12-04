@@ -11,7 +11,7 @@ from langgraph.prebuilt import ToolNode
 
 from app.agent.context import PlannerContext
 from app.agent.state import PlannerState
-from app.agent.tools.records import list_records, shown_fields
+from app.agent.tools.records import list_records, shown_fields, shown_sort
 from app.agent.tools.wrapper import finish_tool_call
 from app.db.enums import ExpenseCategory
 from app.db.models import Expense
@@ -131,16 +131,35 @@ async def test_chosen_fields_keep_the_answer_small(user_id: int) -> None:
 
 async def test_unknown_filter_or_sort_is_a_validation_error(user_id: int) -> None:
 
-    """A filter or sort the item does not have is refused, naming the fields that can be used."""
+    """A filter the item does not have, or a value of the wrong type, is refused, naming the fields that can be used."""
 
     bad_filter = await listed(user_id, filters={"user_id": 1})
-    bad_sort = await listed(user_id, sort="-salary")
     bad_value = await listed(user_id, filters={"amount": "a lot"})
 
-    for message in (bad_filter, bad_sort, bad_value):
+    for message in (bad_filter, bad_value):
         assert message.artifact["status"] == "validation_error"
 
     assert "Fields you can use" in bad_filter.artifact["message"]
+
+
+async def test_unknown_sort_is_left_out_not_refused(user_id: int) -> None:
+
+    """A read sorted by a field the item does not have still answers, in saved order, with a note naming that field."""
+
+    message = await listed(user_id, sort="-salary")
+
+    assert message.artifact["status"] == "success"
+    assert amounts(message) == ["5000", "25000", "1500", "12000", "800"]
+    assert "Not sorted by salary" in message.artifact["message"]
+
+
+def test_holdings_sort_by_value_today_uses_current_value() -> None:
+
+    """value_today is not a column, so a holdings sort on it uses the saved current value."""
+
+    assert shown_sort(RecordKind.holdings, "-value_today") == ("-current_value", None)
+    assert shown_sort(RecordKind.holdings, "units") == ("units", None)
+    assert shown_sort(RecordKind.loans, "-value_today") == (None, "value_today")
 
 
 async def test_unknown_field_is_left_out_not_refused(user_id: int) -> None:

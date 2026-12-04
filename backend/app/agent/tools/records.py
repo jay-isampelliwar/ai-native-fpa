@@ -22,7 +22,7 @@ from app.features.coverage.service import SECTIONS, CoverageService
 from app.features.investments.market import DESCRIBED_FIELDS, MarketService
 from app.features.records.exceptions import RecordError
 from app.features.records.kinds import KINDS, RecordKind
-from app.features.records.record_service import SYSTEM_COLUMNS, RecordService, editable_fields
+from app.features.records.record_service import DESCENDING, SYSTEM_COLUMNS, RecordService, editable_fields
 
 
 def record_fields(record: UserOwnedMixin) -> dict[str, Any]:
@@ -125,6 +125,28 @@ def shown_fields(
     return known or None, unknown
 
 
+def shown_sort(
+    kind: RecordKind,
+    sort: str | None,
+    ) -> tuple[str | None, str | None]:
+
+    """The sort to use, reading a holding's value_today as current_value, and the field left out when the item has no such field."""
+
+    if not sort:
+        return None, None
+
+    descending = sort.startswith(DESCENDING)
+    name = sort.removeprefix(DESCENDING)
+
+    if kind == RecordKind.holdings and name == "value_today":
+        name = "current_value"
+
+    if name != "id" and name not in editable_fields(kind):
+        return None, name
+
+    return f"{DESCENDING if descending else ''}{name}", None
+
+
 def page_message(
     kind: RecordKind,
     shown: int,
@@ -166,6 +188,7 @@ async def list_records(
     """Read the user's saved items of one kind, each with its id, a page at a time. Read-only. Use it to answer any question about the user's own money, and to find an item's id before changing or removing it."""
 
     fields, unknown = shown_fields(kind, fields)
+    sort, unsorted = shown_sort(kind, sort)
 
     try:
 
@@ -188,6 +211,9 @@ async def list_records(
 
     if unknown:
         message += f" Left out {', '.join(unknown)}: these items have no such field."
+
+    if unsorted:
+        message += f" Not sorted by {unsorted}: these items have no such field."
 
     block = records_block(kind, list(page.items), named, page.total)
 
